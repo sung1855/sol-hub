@@ -6,6 +6,8 @@ node_modules/
 .next/
 out/
 next-env.d.ts
+.vercel
+*.tsbuildinfo
 
 # 환경 변수 (시크릿 포함)
 .env
