@@ -1,0 +1,92 @@
+{
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  },
+  "permissions": {
+    "allow": [
+      "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -Command \"& { $p1 = '{\\\\\"teammate_name\\\\\":\\\\\"backend\\\\\",\\\\\"task_title\\\\\":\\\\\"Prisma init\\\\\"}'; $p2 = '{\\\\\"teammate_name\\\\\":\\\\\"frontend\\\\\",\\\\\"tool_name\\\\\":\\\\\"Edit\\\\\",\\\\\"tool_input\\\\\":{\\\\\"file_path\\\\\":\\\\\"src/components/Card.tsx\\\\\"}}'; $p3 = '{\\\\\"teammate_name\\\\\":\\\\\"security\\\\\",\\\\\"message\\\\\":\\\\\"reviewed middleware\\\\\"}'; $p1 | powershell -NoProfile -ExecutionPolicy Bypass -File c:\\\\dev\\\\sol-hub\\\\scripts\\\\hooks\\\\log-event.ps1 TaskCreated; $p2 | powershell -NoProfile -ExecutionPolicy Bypass -File c:\\\\dev\\\\sol-hub\\\\scripts\\\\hooks\\\\log-event.ps1 PostToolUse; $p3 | powershell -NoProfile -ExecutionPolicy Bypass -File c:\\\\dev\\\\sol-hub\\\\scripts\\\\hooks\\\\log-event.ps1 TaskCompleted }\"; Write-Host \"---team.jsonl---\"; Get-Content c:\\\\dev\\\\sol-hub\\\\logs\\\\team.jsonl | Select-Object -Last 3; Write-Host \"---logs/ listing---\"; Get-ChildItem c:\\\\dev\\\\sol-hub\\\\logs\\\\ | Select-Object Name, Length)",
+      "PowerShell('{\"teammate_name\":\"backend\",\"task_title\":\"Prisma init\"}' | powershell -NoProfile -ExecutionPolicy Bypass -File c:\\\\dev\\\\sol-hub\\\\scripts\\\\hooks\\\\log-event.ps1 TaskCreated)",
+      "PowerShell('{\"teammate_name\":\"frontend\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"src/components/Card.tsx\"}}' | powershell -NoProfile -ExecutionPolicy Bypass -File c:\\\\dev\\\\sol-hub\\\\scripts\\\\hooks\\\\log-event.ps1 PostToolUse)",
+      "PowerShell('{\"teammate_name\":\"security\",\"message\":\"reviewed middleware\"}' | powershell -NoProfile -ExecutionPolicy Bypass -File c:\\\\dev\\\\sol-hub\\\\scripts\\\\hooks\\\\log-event.ps1 TaskCompleted)",
+      "PowerShell($path = 'C:\\\\ProgramData\\\\DockerDesktop'; if \\(Test-Path $path\\) { Write-Host \"EXISTS: $path\"; Write-Host \"\"; Get-Item $path | Format-List FullName, CreationTime, LastWriteTime; Write-Host \"--- Owner / ACL ---\"; $acl = Get-Acl $path; Write-Host \\(\"Owner: {0}\" -f $acl.Owner\\); Write-Host \"\"; Write-Host \"--- Contents \\(top level\\) ---\"; Get-ChildItem $path -Force -ErrorAction SilentlyContinue | Select-Object Mode, LastWriteTime, Length, Name | Format-Table -AutoSize } else { Write-Host \"NOT FOUND: $path \\(무결\\)\" })",
+      "PowerShell($npmCmd = Get-ChildItem \"$env:ProgramFiles\\\\nodejs\\\\npm.cmd\" -ErrorAction SilentlyContinue; if \\($npmCmd\\) { Write-Host \"npm.cmd FOUND: $\\($npmCmd.FullName\\)\" -ForegroundColor Green; Write-Host \"---direct invoke---\"; & $npmCmd.FullName --version } else { Write-Host \"npm.cmd not found\" -ForegroundColor Red }; Write-Host \"\"; Write-Host \"---ExecutionPolicy---\"; Get-ExecutionPolicy -List)",
+      "PowerShell(winget install pnpm.pnpm --accept-source-agreements --accept-package-agreements --silent 2>&1)",
+      "Bash(git -C c:/dev/sol-hub status --short)",
+      "Bash(git -C c:/dev/sol-hub status --ignored --short)",
+      "Bash(git -C c:/dev/sol-hub add .gitignore CLAUDE.md .claude docs logs scripts shared)",
+      "Bash(git -C c:/dev/sol-hub diff --cached --stat)"
+    ],
+    "additionalDirectories": [
+      "C:\\dev\\sol-hub\\logs"
+    ]
+  },
+  "hooks": {
+    "TaskCreated": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hooks/log-event.ps1 TaskCreated"
+          }
+        ]
+      }
+    ],
+    "TaskCompleted": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hooks/log-event.ps1 TaskCompleted"
+          }
+        ]
+      }
+    ],
+    "TeammateIdle": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hooks/log-event.ps1 TeammateIdle"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hooks/log-event.ps1 Notification"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hooks/log-event.ps1 PostToolUse"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hooks/log-event.ps1 Stop"
+          }
+        ]
+      }
+    ]
+  },
+  "teammateMode": "in-process"
+}

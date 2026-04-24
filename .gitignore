@@ -1,0 +1,41 @@
+# Node / pnpm
+node_modules/
+.pnpm-store/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+
+# 환경 변수 (시크릿 포함)
+.env
+.env.local
+.env.*.local
+.env.test
+
+# Prisma 생성물
+prisma/generated/
+
+# 로컬 업로드 (추후 S3 등 외부로 전환)
+public/uploads/
+
+# 빌드 / 테스트 아티팩트
+coverage/
+playwright-report/
+test-results/
+*.log
+
+# IDE / OS
+.DS_Store
+Thumbs.db
+*.swp
+
+# Claude Code 워크트리 (병렬 세션용)
+.claude/worktrees/
+
+# Claude 로컬 개인 설정 (공유 금지)
+.claude/settings.local.json
+
+# 팀 활동 로그 (훅이 생성, .gitkeep 만 추적)
+logs/*.log
+logs/*.jsonl

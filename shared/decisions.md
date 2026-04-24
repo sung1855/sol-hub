@@ -1,0 +1,204 @@
+# Decisions Log
+
+프로젝트 중대 결정 사항을 **ADR(Architecture Decision Record) 스타일**로 기록합니다.
+한 결정 = 한 블록. 뒤집힐 경우 원 결정을 지우지 말고 하단에 **Superseded by**로 연결하세요.
+
+---
+
+## ADR-0001 — 기술 스택 기본안
+
+- **일자**: 2026-04-24
+- **상태**: Accepted
+- **참여**: Orchestrator(팀장), Frontend, Backend, Security 에이전트
+- **결정**: **Next.js 14 (App Router)** + **TypeScript** + **Prisma** + **PostgreSQL** + **Tailwind CSS** + **shadcn/ui** + **NextAuth(Auth.js)**
+
+### 토론 요지
+- **Frontend**: App Router + Tailwind는 카드 리스트/상세 페이지 SSR과 관리자 CRUD에 적합. shadcn/ui로 UI 생산성 확보 제안.
+- **Backend**: 초기 기본안의 SQLite에 반대. **PostgreSQL로 시작**하여 prod parity 확보(JSON/배열/트랜잭션 차이 회피). 현재 CRUD 규모에는 Next.js Route Handlers로 충분, 별도 Express/Nest는 과설계.
+- **Security**: **PostgreSQL 선호**. SQLite는 파일 권한·동시성·백업 암호화가 취약하여 운영 전환 시 재작업 발생. NextAuth 세션 시크릿·CSRF 관리와 Prisma raw query의 SQLi가 주요 우려.
+
+### 부가 결정
+- 썸네일 이미지는 `next/image` + `public/` 폴더로 시작, 추후 S3/Cloudinary 전환을 위한 추상화 레이어 설계.
+- 초기 Prisma 모델: `Solution`, `AdminUser` 2개로 고정 (1스프린트 범위).
+- 관리자 인증은 **NextAuth Credentials Provider** 사용.
+- 관리자 라우트는 **미들웨어 레벨 RBAC + rate limit** 적용.
+- `.env`는 git-ignore, 시크릿은 별도 스토어(1Password/SOPS 등) 분리. 공유 채널 파일에 자격증명 절대 금지.
+
+---
+
+## ADR-0002 — 에이전트 실행 방식
+
+- **일자**: 2026-04-24
+- **상태**: **Superseded by ADR-0004** (2026-04-24)
+- **참여**: Orchestrator, Frontend, Backend, Security
+- **결정**: **(A) 각 에이전트를 별도 Claude Code 세션**으로 실행하고, 터미널 멀티플렉서로 패널 분할하여 병렬 작업. 에이전트 간 소통은 **파일 기반 공유 채널**(`shared/`) 사용.
+
+### 토론 요지 (만장일치)
+- **Frontend**: 프론트/백엔드/관리자 UI를 동시에 독립 진행 가능, 컨텍스트 오염 없이 속도가 빠름.
+- **Backend**: 에이전트별 컨텍스트·로그 격리가 명확해 디버깅/롤백이 쉽고, 병렬 작업 충돌이 줄어듦.
+- **Security**: 보안 리뷰어는 구현 에이전트의 컨텍스트에 오염되지 않은 **독립 프로세스에서 diff만 읽어야** 판단이 객관적.
+
+### 대안 (기각)
+- (B) 단일 세션 + Claude Code 서브에이전트(`Agent` 툴): 구현 간단, 단 "tmux로 각 팀원의 작업을 실시간 확인"이라는 원 요구를 충족하지 못함.
+
+---
+
+## ADR-0003 — 터미널 환경
+
+- **일자**: 2026-04-24
+- **상태**: **Superseded by ADR-0005** (2026-04-24)
+- **참여**: Orchestrator, Frontend, Backend, Security
+- **결정**: **WSL + tmux** (Ubuntu on WSL2 가정). 투표 2:1 + Postgres 채택과의 일관성으로 채택.
+
+### 토론 요지
+- **Backend**: Prisma/Docker/Postgres는 리눅스에서 가장 안정적, tmux 세션 지속성이 장시간 에이전트 운영에 유리.
+- **Security**: POSIX 권한 모델과 표준 보안 툴체인(ssh-agent, gpg, semgrep 등)이 네이티브 동작, 공급망·시크릿 관리 일관성 확보.
+- **Frontend (반대 의견)**: Windows Terminal 패널 분할 선호 — Next.js/Prisma가 Windows 네이티브에서 동작하므로 WSL 오버헤드 불필요.
+
+### 타협안
+- **WSL + tmux**를 기본으로 채택하되, `scripts/`에 Windows Terminal 대체 런처도 제공하여 프론트엔드 단독 작업 시 선택 가능하게 함.
+
+---
+
+## ADR-0004 — 공식 Agent Teams 채택 (Supersedes ADR-0002)
+
+- **일자**: 2026-04-24
+- **상태**: Accepted
+- **참여**: Orchestrator (공식 문서 검증 기반)
+- **결정**: 커스텀 파일 기반 공유 채널(`shared/board.md`, `shared/questions.md`) 대신 Claude Code의 **공식 Agent Teams 기능**(실험적)을 채택한다. 역할별 에이전트는 `.claude/agents/*.md` subagent 정의로 작성하고, 리드(Orchestrator) 세션이 자연어 지시로 팀을 구성한다.
+
+### 결정 근거
+- 우리가 직접 구현하려 한 "리드 + 여러 팀메이트 + 공유 태스크 리스트 + 에이전트 간 메시징"이 **이미 공식 내장 기능**으로 존재.
+- 공식 Agent Teams 구성요소가 우리 설계에 1:1 대응:
+  - Team lead = Orchestrator 역할
+  - Teammates = Frontend/Backend/Designer/Tester/Security
+  - Shared task list (`~/.claude/tasks/{team-name}/`) = 우리의 `shared/board.md`
+  - Mailbox messaging = 우리의 `shared/questions.md`
+- **파일 잠금 기반 태스크 클레임**·자동 의존성 해제·`TeammateIdle`/`TaskCreated`/`TaskCompleted` 훅 등 우리가 구현하지 않은 신뢰성 기능 내장.
+- 요구사항: Claude Code v2.1.32+, `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` 설정 필요.
+
+### 이후 구조
+- **유지**: `CLAUDE.md`(팀메이트 자동 로드), `docs/`, `shared/decisions.md`(ADR 로그).
+- **제거**: `shared/board.md`, `shared/questions.md`, `scripts/team.sh`, `scripts/team.ps1`, `agents/_shared.md`, `agents/*.md`.
+- **신설**: `.claude/settings.json`(실험 플래그 + `teammateMode`), `.claude/agents/*.md` (프론트매터 포함 subagent 정의). `.gitignore`에 `.claude/worktrees/`.
+
+### 알려진 한계 (실험 기능 공식 명시)
+- In-process 팀메이트는 `/resume`·`/rewind` 복원 불가 — 필요 시 리드가 재생성.
+- 태스크 상태 지연 가능.
+- 한 세션당 **한 팀**만.
+- 팀메이트가 추가 팀을 만들 수 없음 (Nested teams 금지).
+- Lead 고정: 팀을 만든 세션만 lead, 승격/이전 불가.
+- 스플릿 패널은 tmux 또는 iTerm2 필요 (ADR-0005 참조).
+
+### 운영 규약
+- 팀 시작: 자연어로 "sol-hub 팀을 만들어 — Orchestrator 역할로, Frontend/Backend/Designer/Tester/Security 팀메이트 소환"
+- 팀 종료: "clean up the team" — 리드에게만 요청(팀메이트는 cleanup 금지, 공식 경고 준수).
+- 중요한 아키텍처 결정은 계속 이 파일에 **ADR**로 기록. 일상 태스크는 내장 태스크 리스트 사용.
+
+---
+
+## ADR-0005 — 팀메이트 디스플레이 = In-Process (Supersedes ADR-0003)
+
+- **일자**: 2026-04-24
+- **상태**: Accepted
+- **참여**: Orchestrator
+- **결정**: 팀메이트 디스플레이 모드를 **`in-process`**로 고정한다. 한 메인 터미널에서 `Shift+Down`으로 팀메이트를 순회하며 상호작용.
+
+### 결정 근거 (공식 문서 인용)
+> "Split panes require tmux or iTerm2: the default in-process mode works in any terminal. **Split-pane mode isn't supported in VS Code's integrated terminal, Windows Terminal, or Ghostty.**"
+
+- 사용자는 **Windows 11** 환경이며, VSCode 확장 또는 Windows Terminal에서 Claude를 실행.
+- 위 공식 제약으로 **분할 패널 모드는 Windows에서 사실상 사용 불가** (iTerm2 없음, tmux는 WSL 설치 시에만).
+- WSL+tmux는 설치 부담이 커서 제외 (ADR-0002 Superseded 맥락과 동일).
+- 따라서 **in-process 모드가 Windows에서 유일한 실용적 선택**.
+
+### 변경 사항
+- `~/.claude.json` 또는 프로젝트 `.claude/settings.json`에 `"teammateMode": "in-process"`.
+- 사용자는 `Shift+Down`으로 팀메이트 순회, 특정 팀메이트에 메시지 전송. `Ctrl+T`로 태스크 리스트 토글, `Enter`로 세션 진입, `Esc`로 빠져나옴.
+
+### 타협·포기
+- 원 요구 "tmux로 각 팀원 작업을 한 화면에서 동시 관찰"은 **Windows 구조적 제약**으로 tmux 경로로는 포기.
+- 대체 경로: **ADR-0006의 훅 기반 로그 시스템 + Windows Terminal 분할 로그 뷰어**(`scripts/watch-team-split.ps1`)로 실시간 동시 관찰을 우회 구현.
+- 향후 iTerm2/Linux 환경으로 이동하거나 WSL 도입 결정 시, 본 ADR을 Superseded 처리하고 `teammateMode: tmux`로 전환.
+
+---
+
+## ADR-0006 — 에이전트 활동 로그 & 실시간 모니터링 화면
+
+- **일자**: 2026-04-24
+- **상태**: Accepted
+- **참여**: Orchestrator (사용자 요구 반영)
+- **결정**: Claude Code **내장 훅**(`TaskCreated`, `TaskCompleted`, `TeammateIdle`, `Notification`, `PostToolUse`, `Stop`)을 사용해 각 에이전트의 활동을 `logs/team.jsonl`(구조화 원본)과 `logs/<agent>.log`(사람이 읽기 쉬운 요약) 두 곳에 자동 기록한다. 실시간 관찰은 **Windows Terminal 분할 뷰어**(`scripts/watch-team-split.ps1`)와 **단일창 통합 뷰어**(`scripts/watch-team.ps1`) 2종 제공.
+
+### 결정 근거
+- ADR-0005에 따라 `teammateMode=in-process`로 확정됨 → 팀메이트는 `Shift+Down`으로만 볼 수 있고 "한 화면에서 모든 팀원 동시 관찰"이라는 사용자 원 요구를 충족하지 못함.
+- Windows Terminal의 **일반 명령용 분할 패널은 정상 동작**(Agent Teams의 tmux 제약과 별개). 따라서 각 패널에서 로그 파일을 `Get-Content -Wait`로 tail 하면 "동시 관찰" 효과 재현 가능.
+- Claude Code 훅은 이벤트 시점에 shell 명령을 실행하므로, 에이전트가 명시적으로 로그를 쓰도록 프롬프트로 요구하지 않고도 자동 기록 가능.
+
+### 구성 요소
+- **훅 핸들러**: [scripts/hooks/log-event.ps1](../scripts/hooks/log-event.ps1)
+  - stdin JSON 페이로드를 읽어 에이전트명/요약 추출
+  - `logs/team.jsonl` (append-only, 구조화) + `logs/<agent>.log` (append-only, 사람이 읽기 쉬움)에 기록
+  - **훅 실패가 팀 작업을 차단하지 않도록 항상 `exit 0`**
+- **실시간 뷰어**:
+  - [scripts/watch-team.ps1](../scripts/watch-team.ps1) — 단일 창 통합 스트림, 에이전트별 색상
+  - [scripts/watch-team-split.ps1](../scripts/watch-team-split.ps1) — Windows Terminal 6분할, 패널 당 에이전트 1명
+- **훅 설정**: [.claude/settings.json](../.claude/settings.json) — 6개 이벤트에 훅 등록
+- **git 정책**: `logs/*.log`, `logs/*.jsonl` git-ignore. `logs/.gitkeep`만 추적.
+
+### 운영 규약
+- 사용자는 팀 기동 전/동시에 `powershell -File scripts\watch-team-split.ps1` 실행하여 모니터 창을 먼저 띄운다.
+- 에이전트 역할 파일에는 **로그 기록을 요구하지 않는다** — 훅이 자동 처리.
+- 로그는 로컬 전용 — **자격증명·시크릿 등은 훅 페이로드에 실리지 않도록 주의**. `raw` 필드에 시크릿이 담길 가능성이 있으므로 `logs/`를 git-ignore 유지.
+- 프로덕션 디버깅용이 아니라 팀 관찰용. 대용량이 되면 `logs/*` 삭제 후 새로 시작 가능.
+
+### 위험 & 완화
+| 위험 | 완화 |
+|---|---|
+| 훅 페이로드에 시크릿 포함 가능 | `logs/` git-ignore, 팀 규약에 `logs/` 외부 공유 금지 명시 |
+| 훅 오작동으로 팀 블록 | `log-event.ps1`은 항상 exit 0 |
+| 로그 파일 대량 증가 | `*.log` 는 git 무시. 주기적 삭제 권장 |
+| PowerShell 실행 정책 | `-ExecutionPolicy Bypass` 를 훅 명령에 내장 |
+| 훅 이벤트 스키마 변경 (실험 기능) | 핸들러가 다각도 필드명 시도 + 실패 시 raw 로만 기록 |
+
+---
+
+## ADR-0007 — 로컬 Postgres 제공 방식: Windows 네이티브 (Amends ADR-0001)
+
+- **일자**: 2026-04-24
+- **상태**: Accepted
+- **참여**: Orchestrator (사용자 결정)
+- **결정**: ADR-0001의 "로컬 Postgres는 docker-compose로 기동" 부가 결정을 철회하고, **Windows 네이티브 PostgreSQL** 로 전환한다. **Docker Desktop 설치 불필요**.
+
+### 결정 근거
+- ADR-0001의 핵심("DB는 PostgreSQL", "Prisma + NextAuth 스택")은 유지. 로컬 제공 방식만 변경.
+- 프로젝트 요구사항에 Postgres 외 다른 서비스(Redis/MinIO/메일서버 등) 없음 → 컨테이너 오케스트레이션 불필요.
+- Docker Desktop 설치 중 `C:\ProgramData\DockerDesktop` 소유권 에러 발생 (사용자 환경에서 재현). 설치 마찰 vs 편익 비대칭.
+- Docker Desktop의 부가 비용: WSL2 백엔드 ~2GB RAM 상주, Docker Desktop 상시 기동 필요, 기업 라이선스 고려.
+- 네이티브 Postgres는 `winget install PostgreSQL.PostgreSQL.17` 한 줄로 끝. Windows 서비스로 자동 상주 → `pnpm dev`에서 바로 사용 가능.
+
+### 구성
+- 설치: `winget install PostgreSQL.PostgreSQL.17` (또는 EnterpriseDB 설치기)
+- 기본: 포트 5432, 서비스명 `postgresql-x64-17`, 바이너리 `C:\Program Files\PostgreSQL\17\bin\`
+- 초기 수퍼유저: `postgres` (설치 시 비밀번호 지정)
+- 프로젝트 DB: `sol_hub` (최초 1회 `createdb`)
+- 연결 문자열: `postgresql://postgres:<password>@localhost:5432/sol_hub` → `.env.local`
+
+### 변경 사항
+- `scripts/db.ps1` / `scripts/db.sh`: `docker compose up/down/logs` 명령 제거. 대신:
+  - `status` — Windows 서비스 상태 확인
+  - `createdb` — `sol_hub` 데이터베이스 없으면 생성
+  - `migrate`, `seed`, `reset` — `pnpm prisma` 위임
+  - `psql` — psql 대화형 쉘
+- `docs/ARCHITECTURE.md` §5 로컬 개발 환경: Docker Desktop 단계 제거, 네이티브 Postgres 설치 단계 추가.
+- `.claude/agents/backend.md` 담당 영역에서 `docker-compose.yml` 제거.
+- `docker-compose.yml` 은 생성하지 않는다 (애초에 아직 없음).
+
+### CI/운영 parity 전략
+- CI: GitHub Actions의 `services.postgres` 이미지로 동일 메이저 버전(16/17) 고정 → 로컬과 parity 확보.
+- 운영: 관리형 Postgres(RDS/Neon/Supabase 등) 사용 시 `DATABASE_URL` 만 교체하면 코드·마이그레이션은 그대로.
+
+### 되돌릴 조건
+- 프로젝트에 Postgres 외 서비스 2개 이상 추가되는 시점(Redis, S3-mock, mail 등) → Docker Compose 재도입을 ADR-0008 로 심사.
+
+---

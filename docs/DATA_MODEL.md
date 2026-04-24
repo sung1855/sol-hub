@@ -1,0 +1,94 @@
+# DATA MODEL
+
+ADR-0001: PostgreSQL + Prisma.
+
+## 1. 엔티티
+
+### 1.1 `Solution`
+공개 페이지와 관리자 CRUD의 중심 엔티티.
+
+| 필드 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| id | String (cuid) | PK | 내부 식별자 |
+| slug | String | unique, not null | URL용 슬러그 (예: `3d-planner`) |
+| title | String | not null | 카드/상세 페이지 제목 |
+| summary | String | not null, <=160 | 카드용 짧은 소개글 |
+| description | Text | nullable | 상세 페이지 본문 (Markdown) |
+| thumbnailUrl | String | nullable | 썸네일 이미지 URL (로컬/원격) |
+| externalUrl | String | not null | "프로젝트 열기" 버튼의 목적지 |
+| tags | String[] | default `[]` | 태그 배열 (Postgres text[]) |
+| published | Boolean | default `true` | 비공개 저장용 플래그 |
+| createdAt | DateTime | default now() | |
+| updatedAt | DateTime | @updatedAt | |
+
+### 1.2 `AdminUser`
+관리자 인증 대상. 초기에는 시드로 1명 주입.
+
+| 필드 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| id | String (cuid) | PK | |
+| email | String | unique, not null | 로그인 ID |
+| passwordHash | String | not null | bcrypt 해시 |
+| createdAt | DateTime | default now() | |
+
+## 2. Prisma 스키마 초안
+
+```prisma
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Solution {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  title        String
+  summary      String
+  description  String?
+  thumbnailUrl String?
+  externalUrl  String
+  tags         String[] @default([])
+  published    Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([published, createdAt])
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+```
+
+## 3. 시드 데이터 (예시)
+`prisma/seed.ts` 에서 관리자 1명 + 샘플 Solution 3건.
+
+```ts
+// 관리자 1
+{ email: "admin@example.com", passwordHash: bcrypt.hashSync("change-me", 10) }
+
+// Solution 샘플
+[
+  { slug: "3d-planner", title: "3D Planner", summary: "...", externalUrl: "https://...", tags: ["3d", "planner"] },
+  { slug: "kanban-lite", ... },
+  { slug: "diagram-studio", ... },
+]
+```
+
+## 4. 마이그레이션 정책
+- 스키마 변경은 **반드시** `prisma migrate dev` 로 생성, 수동 SQL 수정 금지.
+- 프로덕션 배포 시 `prisma migrate deploy`.
+- 파괴적 변경(컬럼 drop 등)은 [shared/decisions.md](../shared/decisions.md) 에 ADR로 남기고 진행.
+
+## 5. 추후 확장 후보
+- `Category` 엔티티 (현재는 `tags: string[]` 로 대체).
+- `SolutionAsset` (다중 스크린샷 지원).
+- `AdminUser.role` 필드 (다중 역할 필요 시).
