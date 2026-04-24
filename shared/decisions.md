@@ -199,6 +199,65 @@
 - 운영: 관리형 Postgres(RDS/Neon/Supabase 등) 사용 시 `DATABASE_URL` 만 교체하면 코드·마이그레이션은 그대로.
 
 ### 되돌릴 조건
-- 프로젝트에 Postgres 외 서비스 2개 이상 추가되는 시점(Redis, S3-mock, mail 등) → Docker Compose 재도입을 ADR-0008 로 심사.
+- 프로젝트에 Postgres 외 서비스 2개 이상 추가되는 시점(Redis, S3-mock, mail 등) → Docker Compose 재도입을 차기 ADR 로 심사.
+
+---
+
+## ADR-0008 — shadcn/ui 스타일·색상 토큰
+
+- **일자**: 2026-04-24
+- **상태**: Accepted
+- **참여**: Designer (결정권), Orchestrator (기록)
+- **결정**: shadcn/ui 초기화 시 **Style = `new-york`**, **Base color = `slate`**, **Accent = `indigo-600`** 을 채택한다. 다크모드는 v2 대상이므로 v1에선 라이트 전용으로 적용.
+
+### 결정 근거 (Designer)
+- `new-york` 스타일은 `default` 대비 컴포넌트 테두리·그림자 처리가 더 절제되어, 썸네일이 주인공인 카드 그리드와 부합 (PRD §3.1, designer.md "집중 → 산만 금지" 원칙).
+- `slate`는 순수 gray보다 옅은 청색 기미가 있어 차갑지 않으면서 집중도가 높고, shadcn 공식 예제의 콘트라스트 검증이 충분.
+- `indigo-600`은 slate 중성 배경과 명도 차가 커서 CTA("프로젝트 열기")·포커스 링(2px) 가시성이 확실.
+
+### WCAG 대비 검증 (근사치)
+| 조합 | 대비비 | 기준 |
+|---|---|---|
+| `slate-900` 텍스트 / `slate-50` 배경 | ≈ 18:1 | AAA (7:1↑) 통과 |
+| `indigo-600` 텍스트 / white 배경 | ≈ 5.9:1 | AA (4.5:1↑) 통과 |
+
+### M1 반영
+- Frontend는 `pnpm dlx shadcn@latest init` 프롬프트에서 **Style = "New York"**, **Base color = "Slate"** 선택.
+- `src/app/globals.css`에 자동 생성되는 CSS 변수(`--background`, `--foreground`, `--primary` 등)가 위 토큰을 반영하므로 별도 수정 없이 사용.
+- 상세 토큰 사양(`docs/DESIGN_SYSTEM.md` v0)은 M1 D1에서 Designer가 작성.
+
+### 되돌릴 조건
+- 사용성 테스트에서 대비·가독성 문제가 보고되거나, 브랜드 디렉션이 변경되는 경우 차기 ADR로 교체.
+
+---
+
+## ADR-0009 — Next.js 16 채택 (Amends ADR-0001)
+
+- **일자**: 2026-04-24
+- **상태**: Accepted
+- **참여**: Orchestrator (사용자 결정), Backend (보고)
+- **결정**: ADR-0001의 "Next.js 14 (App Router)" 표기를 **Next.js 16 (App Router)** 로 정정한다. M1 스캐폴딩 시점의 `create-next-app@latest`가 **Next.js 16.2.4**를 설치했고, `pnpm build` 녹색 확인됨. Downgrade 대신 최신 안정 버전 유지.
+
+### 결정 근거
+- ADR-0001 작성 시점(2026-04-24 오전)에 명시한 "14"는 작성자가 당시 인식한 메이저 버전이었음. 실제 2026-04-24 현재 `create-next-app@latest`는 Next.js 16을 설치.
+- App Router 기본 구조(서버 컴포넌트, 라우트 그룹, middleware, Route Handler, `next/image`)는 14↔16에서 호환. 본 프로젝트 범위(카드 그리드 + 관리자 CRUD) 안에서 13→16 마이그레이션급 위험은 없음.
+- Backend 보고: `pnpm build` 녹색, TypeScript 체크 통과, 정적 페이지 4개 생성 완료.
+- Downgrade 비용 > 유지 편익: 스캐폴딩 재작업 + Next.js 14 템플릿 별도 조달 필요.
+
+### 영향
+- `package.json`: `next@16.2.4`.
+- **Tailwind**: 함께 설치된 `tailwindcss@^4` 및 `@tailwindcss/postcss@^4` 기본 구성. 별도 `tailwind.config.*` 파일 없이 PostCSS 플러그인 + CSS `@import` 방식. **shadcn/ui new-york(ADR-0008) 호환성은 M1의 F1(Frontend)에서 선제 점검** — 비호환 발견 시 차기 ADR로 Tailwind v3 downgrade 심사.
+- 공식 문서 레퍼런스는 Next.js 16.x 대상으로 통일.
+- 팀메이트 역할 파일(`.claude/agents/*`)은 메이저 버전을 명시적으로 박고 있지 않아 즉시 수정 불필요.
+
+### 알려진 변경점(14 → 16 요약)
+- `fetch` 기본 캐시 정책 변화(auto no-store 방향). 필요 시 `cache: 'force-cache'` 명시.
+- `dynamic = 'force-dynamic'` / `revalidate` 시맨틱 유지.
+- `next/image`는 호환.
+- middleware matcher 문법 유지.
+- Turbopack이 dev/빌드 기본 옵션으로 편입 가능 (`pnpm build` 결과에서 Turbopack 확인됨).
+
+### 되돌릴 조건
+- shadcn/ui 또는 주요 생태계 라이브러리가 Next.js 16 + Tailwind v4 스택에서 안정 동작하지 않는 것이 M1에서 입증되면, 본 ADR을 Superseded 처리하고 Next.js 14.x + Tailwind v3로 pin.
 
 ---

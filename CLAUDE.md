@@ -89,6 +89,7 @@ sol-hub/
 - 파괴적 조작(파일/브랜치 삭제, force-push, DB drop 등)은 사전 공지 없이 금지.
 - 다른 팀메이트가 작업 중인 파일 동시 수정 금지 (공식 권고: "두 팀메이트가 같은 파일 편집 시 덮어쓰기 발생").
 - 작은 단위 커밋. 하나의 논리적 변경 = 하나의 커밋.
+- **`.claude/settings.json` 편집·커밋 금지** — 팀 전체가 공유하는 권한·훅·실험 플래그 파일. Claude Code 런타임이 허용된 명령을 자동으로 append 할 수 있으나, 그 변경은 **커밋에 포함하지 말 것**. 개인·일회성 허용 항목은 `.claude/settings.local.json`(git-ignored)에 기재. 커밋 전 `git status`에 `.claude/settings.json`이 Modified 상태로 나타나면 `git restore .claude/settings.json`으로 되돌리고 추가된 항목만 `settings.local.json`에 이동한 뒤 커밋할 것. 공유 권한 변경이 진짜로 필요하면 팀장(orchestrator)에게 ADR로 승격 요청.
 
 ### 오케스트레이터 우선
 - 팀메이트는 **Orchestrator(리드)의 지시를 우선**한다. 우선순위 충돌 시 Orchestrator가 조정.
