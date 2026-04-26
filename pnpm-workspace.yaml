@@ -1,3 +1,8 @@
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# Prisma 엔진 빌드 허용 (네이티브 바이너리 다운로드 필요)
+onlyBuiltDependencies:
+  - "@prisma/engines"
+  - prisma
