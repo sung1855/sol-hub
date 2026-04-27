@@ -3,6 +3,7 @@
 // 미들웨어가 이미 인증을 보장하지만, 서버에서도 auth() 재확인 (defense-in-depth)
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import {
   Card,
   CardHeader,
@@ -10,6 +11,7 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { SignOutButton } from "./_components/SignOutButton";
 
 export default async function AdminPage() {
@@ -26,9 +28,23 @@ export default async function AdminPage() {
         관리자 대시보드
       </h1>
       <p className="text-muted-foreground mb-8">
-        sol-hub 솔루션 콘텐츠를 관리합니다. Solution CRUD는 다음 슬라이스에서
-        추가됩니다.
+        sol-hub 솔루션 콘텐츠를 관리합니다.
       </p>
+
+      {/* 솔루션 관리 카드 */}
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="text-base">솔루션 관리</CardTitle>
+          <CardDescription>
+            등록된 솔루션을 추가/편집/삭제합니다.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button asChild>
+            <Link href="/admin/solutions">솔루션 목록 보기</Link>
+          </Button>
+        </CardContent>
+      </Card>
 
       {/* 로그인된 사용자 정보 카드 */}
       <Card className="mb-6">

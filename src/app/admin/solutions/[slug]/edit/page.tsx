@@ -1,0 +1,60 @@
+// src/app/admin/solutions/[slug]/edit/page.tsx
+// 솔루션 편집 페이지 — 서버 컴포넌트 (폼 자체는 클라이언트)
+// Next.js 16에서 params는 Promise 타입
+import { notFound } from "next/navigation";
+import Link from "next/link";
+import { prisma } from "@/lib/db";
+import { SolutionForm } from "../../_components/SolutionForm";
+
+interface Props {
+  params: Promise<{ slug: string }>;
+}
+
+export default async function EditSolutionPage({ params }: Props) {
+  // Next.js 16: params를 await로 해제
+  const { slug } = await params;
+
+  // 편집 대상 솔루션 조회 — 관리자는 published 필터 없음
+  const solution = await prisma.solution.findUnique({
+    where: { slug },
+  });
+
+  if (!solution) {
+    notFound();
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
+      {/* 뒤로 가기 링크 */}
+      <div className="mb-6">
+        <Link
+          href="/admin/solutions"
+          className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+          aria-label="솔루션 목록으로 돌아가기"
+        >
+          ← 솔루션 목록
+        </Link>
+      </div>
+
+      <h1 className="text-2xl font-bold text-foreground mb-8">
+        솔루션 편집: {solution.title}
+      </h1>
+
+      <SolutionForm
+        mode="edit"
+        initial={{
+          slug: solution.slug,
+          title: solution.title,
+          summary: solution.summary,
+          description: solution.description,
+          thumbnailUrl: solution.thumbnailUrl,
+          externalUrl: solution.externalUrl,
+          tags: solution.tags,
+          published: solution.published,
+        }}
+        submitUrl={`/api/solutions/${slug}`}
+        submitMethod="PATCH"
+      />
+    </div>
+  );
+}

@@ -24,6 +24,20 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  images: {
+    // /uploads/* 경로는 public 폴더에서 서빙되는 로컬 업로드 이미지
+    // next/image가 unoptimized 없이 처리할 수 있도록 remotePatterns 대신 localPatterns 불필요
+    // 외부 이미지(https://)를 thumbnailUrl로 쓸 경우를 대비해 remotePatterns 추가
+    remotePatterns: [
+      {
+        // 개발 환경 로컬 서버
+        protocol: "http",
+        hostname: "localhost",
+        port: "3000",
+        pathname: "/uploads/**",
+      },
+    ],
+  },
 };
 
 export default nextConfig;
