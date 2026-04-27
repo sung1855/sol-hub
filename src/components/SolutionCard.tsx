@@ -1,0 +1,100 @@
+// 솔루션 카드 컴포넌트 — DESIGN_SYSTEM §6 스펙 준수
+import Image from "next/image";
+import Link from "next/link";
+import { LayoutGrid } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
+
+// 카드에 필요한 최소 필드만 받음
+export interface SolutionCardProps {
+  solution: {
+    slug: string;
+    title: string;
+    summary: string;
+    thumbnailUrl?: string | null;
+    tags: string[];
+  };
+}
+
+// 최대 표시 태그 수 — DESIGN_SYSTEM §6.1
+const MAX_VISIBLE_TAGS = 4;
+
+export function SolutionCard({ solution }: SolutionCardProps) {
+  const { slug, title, summary, thumbnailUrl, tags } = solution;
+  const visibleTags = tags.slice(0, MAX_VISIBLE_TAGS);
+
+  return (
+    <article>
+      <Link
+        href={`/solutions/${slug}`}
+        aria-label={`${title} 상세 보기`}
+        className={cn(
+          // 기본 카드 스타일 — DESIGN_SYSTEM §6.2 default 상태
+          "group block rounded-lg overflow-hidden bg-white",
+          "border border-slate-200 shadow-sm",
+          "transition-all duration-200 ease-in-out",
+          // hover 상태 — DESIGN_SYSTEM §6.2
+          "hover:bg-slate-50 hover:border-slate-300 hover:shadow-md",
+          // focus-visible 포커스 링 — DESIGN_SYSTEM §5.3
+          "focus-visible:outline-none focus-visible:ring-2",
+          "focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
+        )}
+      >
+        {/* 썸네일 영역 — 16:9 비율 */}
+        <div className="aspect-video overflow-hidden bg-slate-100">
+          {thumbnailUrl ? (
+            <Image
+              src={thumbnailUrl}
+              alt={`${title} 썸네일`}
+              width={640}
+              height={360}
+              className={cn(
+                "w-full h-full object-cover",
+                // hover 시 미세 확대 — DESIGN_SYSTEM §6.3 hover
+                "transition-transform duration-200 ease-in-out",
+                "group-hover:scale-105"
+              )}
+            />
+          ) : (
+            // 썸네일 없음 — 플레이스홀더
+            <div className="w-full h-full flex items-center justify-center bg-slate-100">
+              <LayoutGrid
+                size={40}
+                className="text-slate-300"
+                aria-hidden="true"
+              />
+            </div>
+          )}
+        </div>
+
+        {/* 콘텐츠 영역 */}
+        <div className="p-4 space-y-2">
+          {/* 카드 제목 — DESIGN_SYSTEM §3.2 xl */}
+          <h3 className="text-xl font-semibold text-slate-900 line-clamp-2">
+            {title}
+          </h3>
+
+          {/* 요약 — DESIGN_SYSTEM §3.3 카드 요약 */}
+          <p className="text-sm text-slate-500 line-clamp-3">
+            {summary}
+          </p>
+
+          {/* 태그 목록 */}
+          {visibleTags.length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {visibleTags.map((tag) => (
+                <Badge
+                  key={tag}
+                  variant="secondary"
+                  className="rounded-full text-xs"
+                >
+                  {tag}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </div>
+      </Link>
+    </article>
+  );
+}

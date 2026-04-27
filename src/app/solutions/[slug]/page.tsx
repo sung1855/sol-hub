@@ -1,0 +1,120 @@
+// 솔루션 상세 페이지 (서버 컴포넌트)
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ChevronLeft, ExternalLink } from "lucide-react";
+import { prisma } from "@/lib/db";
+import { Badge } from "@/components/ui/badge";
+
+interface PageProps {
+  // Next.js 16: params는 Promise 타입
+  params: Promise<{ slug: string }>;
+}
+
+// 동적 메타데이터 생성
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const solution = await prisma.solution.findFirst({
+    where: { slug, published: true },
+    select: { title: true, summary: true },
+  });
+
+  if (!solution) {
+    return { title: "sol-hub" };
+  }
+
+  return {
+    title: `${solution.title} — sol-hub`,
+    description: solution.summary,
+  };
+}
+
+export default async function SolutionDetailPage({ params }: PageProps) {
+  const { slug } = await params;
+
+  // published 조건으로 미발행 항목 자동 제외
+  const solution = await prisma.solution.findFirst({
+    where: { slug, published: true },
+  });
+
+  if (!solution) {
+    notFound();
+  }
+
+  const {
+    title,
+    summary,
+    description,
+    thumbnailUrl,
+    externalUrl,
+    tags,
+  } = solution;
+
+  return (
+    <div className="max-w-3xl mx-auto px-4 sm:px-8 py-12">
+      {/* 목록으로 돌아가기 링크 */}
+      <Link
+        href="/"
+        className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900 transition-colors mb-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 rounded"
+      >
+        <ChevronLeft size={16} aria-hidden="true" />
+        목록으로
+      </Link>
+
+      {/* 썸네일 (있을 때만) */}
+      {thumbnailUrl && (
+        <div className="aspect-video overflow-hidden rounded-lg mb-8 bg-slate-100">
+          <Image
+            src={thumbnailUrl}
+            alt={`${title} 썸네일`}
+            width={768}
+            height={432}
+            className="w-full h-full object-cover"
+            priority
+          />
+        </div>
+      )}
+
+      {/* 제목 */}
+      <h1 className="text-3xl font-bold text-slate-900 mb-4">{title}</h1>
+
+      {/* 태그 배지 */}
+      {tags.length > 0 && (
+        <div className="flex flex-wrap gap-2 mb-6">
+          {tags.map((tag) => (
+            <Badge key={tag} variant="secondary" className="rounded-full text-xs">
+              {tag}
+            </Badge>
+          ))}
+        </div>
+      )}
+
+      {/* 외부 이동 CTA 버튼 — DESIGN_SYSTEM §7.1, A11y */}
+      <div className="flex items-center gap-3 mb-8">
+        <a
+          href={externalUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`${title} 프로젝트 열기 (새 탭에서 열림)`}
+          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 min-h-[44px]"
+        >
+          프로젝트 열기 ↗
+          <ExternalLink size={14} aria-hidden="true" />
+        </a>
+        {/* A11y 안내 텍스트 */}
+        <span className="text-xs text-slate-500">새 탭에서 열림</span>
+      </div>
+
+      {/* 요약 */}
+      <p className="text-base text-slate-700 mb-6 leading-relaxed">{summary}</p>
+
+      {/* 설명 본문 — M1: whitespace-pre-line으로 줄바꿈만 보존 (Markdown 렌더는 별도 ADR 결정 후) */}
+      {description && (
+        <div className="text-base text-slate-700 leading-relaxed whitespace-pre-line">
+          {description}
+        </div>
+      )}
+    </div>
+  );
+}
