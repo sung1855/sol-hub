@@ -16,6 +16,7 @@
     "e2e": "playwright test",
     "e2e:headed": "playwright test --headed",
     "typecheck": "tsc --noEmit",
+    "typecheck:e2e": "tsc --noEmit -p tsconfig.e2e.json",
     "audit:high": "pnpm audit --audit-level=high"
   },
   "dependencies": {

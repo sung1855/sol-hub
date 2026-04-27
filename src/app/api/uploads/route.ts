@@ -33,6 +33,19 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // formData 파싱 전 Content-Length 선제 차단 (메모리 압박 방어, WARN-1)
+  // multipart 헤더 오버헤드를 감안해 MAX_SIZE + 64KB 를 임계치로 사용
+  const contentLength = req.headers.get("content-length");
+  if (contentLength) {
+    const length = Number.parseInt(contentLength, 10);
+    if (Number.isFinite(length) && length > MAX_SIZE + 64 * 1024) {
+      return NextResponse.json(
+        { error: { code: "file_too_large", message: "파일 크기는 2MB 이하여야 합니다." } },
+        { status: 413 }
+      );
+    }
+  }
+
   let formData: FormData;
   try {
     formData = await req.formData();

@@ -56,6 +56,18 @@ function makeUploadRequest(file: File | null): NextRequest {
   });
 }
 
+// Content-Length 헤더만 지정한 NextRequest 생성 헬퍼 (formData 파싱 불필요 확인용)
+function makeRequestWithContentLength(contentLength: number): NextRequest {
+  return new NextRequest("http://test/api/uploads", {
+    method: "POST",
+    headers: {
+      "content-type": "multipart/form-data; boundary=boundary",
+      "content-length": String(contentLength),
+    },
+    body: "--boundary--",
+  });
+}
+
 describe("POST /api/uploads", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -86,6 +98,20 @@ describe("POST /api/uploads", () => {
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error.code).toBe("missing_file");
+  });
+
+  // ─── Content-Length 선제 차단 (WARN-1) ─────────────────────
+  it("Content-Length 가 MAX_SIZE+64KB 초과 시 formData 파싱 없이 413 을 반환한다", async () => {
+    mockAdminSession();
+
+    // MAX_SIZE(2MB) + 64KB + 1 byte 를 Content-Length 로 지정
+    const oversizedLength = 2 * 1024 * 1024 + 64 * 1024 + 1;
+    const req = makeRequestWithContentLength(oversizedLength);
+
+    const res = await POST(req);
+    expect(res.status).toBe(413);
+    const body = await res.json();
+    expect(body.error.code).toBe("file_too_large");
   });
 
   // ─── 크기 초과 ──────────────────────────────────────────────

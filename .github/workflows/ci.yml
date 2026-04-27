@@ -61,6 +61,10 @@ jobs:
       - name: Type-check
         run: pnpm typecheck
 
+      # ── E2E 스펙 타입 체크 (Playwright spec 회귀 방지) ────────
+      - name: Type-check (E2E specs)
+        run: pnpm typecheck:e2e
+
       # ── ESLint ─────────────────────────────────────────────────
       - name: Lint
         run: pnpm lint

@@ -14,6 +14,9 @@ const securityHeaders = [
   { key: "X-XSS-Protection", value: "1; mode=block" },
 ];
 
+// 개발 환경 여부 — remotePatterns 환경 분기에 사용 (WARN-3)
+const isDev = process.env.NODE_ENV === "development";
+
 const nextConfig: NextConfig = {
   async headers() {
     return [
@@ -25,18 +28,18 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
-    // /uploads/* 경로는 public 폴더에서 서빙되는 로컬 업로드 이미지
-    // next/image가 unoptimized 없이 처리할 수 있도록 remotePatterns 대신 localPatterns 불필요
-    // 외부 이미지(https://)를 thumbnailUrl로 쓸 경우를 대비해 remotePatterns 추가
-    remotePatterns: [
-      {
-        // 개발 환경 로컬 서버
-        protocol: "http",
-        hostname: "localhost",
-        port: "3000",
-        pathname: "/uploads/**",
-      },
-    ],
+    // 개발 전용 — 로컬 dev 서버에서 /uploads/* 를 next/image 로 참조할 때만 필요 (WARN-3)
+    // 프로덕션 빌드에서는 비워둠. 외부 CDN/S3 도메인은 별도 ADR 후 명시적 화이트리스트 추가
+    remotePatterns: isDev
+      ? [
+          {
+            protocol: "http",
+            hostname: "localhost",
+            port: "3000",
+            pathname: "/uploads/**",
+          },
+        ]
+      : [],
   },
 };
 

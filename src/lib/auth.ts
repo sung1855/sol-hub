@@ -5,6 +5,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   // JWT 세션 전략 — DB 세션 테이블 불필요 (SECURITY_NOTES §1.1)
@@ -23,6 +24,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         // 빈 값 조기 종료
         if (!email || !password) return null;
+
+        // 이메일 단위 rate limit — IP 우회 시 계정별 2차 방어 (SECURITY_NOTES §3.2)
+        // IP 한도(10/15min)보다 낮은 5회/15min 설정
+        const emailRateLimit = checkRateLimit(`login-email:${email}`, 5, 15 * 60 * 1000);
+        if (!emailRateLimit.ok) {
+          // 정보 누출 방지 — 인증 실패와 동일하게 null 반환
+          console.log(
+            `[audit] ${new Date().toISOString()} login.rate_limited email=${email.replace(/(.{2}).+(@.+)/, "$1***$2")} reason=email_bucket`
+          );
+          return null;
+        }
 
         // Prisma 파라미터 쿼리 — SQL 인젝션 방지 (SECURITY_NOTES §9)
         const user = await prisma.adminUser.findUnique({ where: { email } });

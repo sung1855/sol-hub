@@ -42,16 +42,13 @@ test.describe("썸네일 업로드", () => {
     const pngBuffer = Buffer.from(PNG_1X1_BASE64, "base64");
 
     // ThumbnailUploader 의 file input 은 sr-only(시각적으로 숨겨진) 요소
-    // { force: true } 로 비가시 요소에도 파일 주입 가능
+    // setInputFiles 는 클릭이 아닌 직접 값 설정이므로 가시성 무관하게 동작
     const fileInput = sharedPage.locator('input[type="file"]').first();
-    await fileInput.setInputFiles(
-      {
-        name: "thumbnail.png",
-        mimeType: "image/png",
-        buffer: pngBuffer,
-      },
-      { force: true }
-    );
+    await fileInput.setInputFiles({
+      name: "thumbnail.png",
+      mimeType: "image/png",
+      buffer: pngBuffer,
+    });
 
     // 업로드 성공 후 미리보기 img 요소가 나타나야 함
     await expect(sharedPage.getByAltText("썸네일 미리보기")).toBeVisible({ timeout: 15_000 });
@@ -68,14 +65,11 @@ test.describe("썸네일 업로드", () => {
 
     const textBuffer = Buffer.from("this is not an image file");
     const fileInput = sharedPage.locator('input[type="file"]').first();
-    await fileInput.setInputFiles(
-      {
-        name: "test.txt",
-        mimeType: "text/plain",
-        buffer: textBuffer,
-      },
-      { force: true }
-    );
+    await fileInput.setInputFiles({
+      name: "test.txt",
+      mimeType: "text/plain",
+      buffer: textBuffer,
+    });
 
     // 서버가 400 invalid_image 반환 → ThumbnailUploader 가 에러 메시지 표시
     await expect(
