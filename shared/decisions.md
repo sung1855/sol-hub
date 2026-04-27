@@ -261,3 +261,62 @@
 - shadcn/ui 또는 주요 생태계 라이브러리가 Next.js 16 + Tailwind v4 스택에서 안정 동작하지 않는 것이 M1에서 입증되면, 본 ADR을 Superseded 처리하고 Next.js 14.x + Tailwind v3로 pin.
 
 ---
+
+## ADR-0010 — Markdown 렌더링과 Sanitize 정책
+
+- **일자**: 2026-04-27
+- **상태**: Accepted
+- **참여**: Orchestrator (결정), Security (정책 검토 위임), Frontend (구현 위임)
+- **결정**: Solution `description` 필드의 Markdown 렌더링은 **`react-markdown` + `rehype-sanitize`** 조합으로 처리한다. sanitize 스키마는 `rehype-sanitize`의 GitHub 기본 스키마를 베이스로 하되, **raw HTML / `<script>` / `<iframe>` / 인라인 이벤트 핸들러는 모두 제거**한다.
+
+### 배경
+- M1 공개 상세 페이지(`/solutions/[slug]`)의 description은 현재 `whitespace-pre-line`으로 평문 렌더 — 줄바꿈만 보존되고 `**bold**` 등 Markdown 구문은 그대로 노출.
+- DATA_MODEL §1.1에서 `description`을 "Markdown" 본문이라고 명시했고, 시드 데이터(`prisma/seed.ts`)도 이미 `**Bold**` 같은 Markdown 표기를 포함.
+- 관리자 입력 컨텐츠지만 **계정 침해·실수·향후 멤버 추가**를 대비해 sanitize는 필수 (defense in depth).
+
+### 결정 근거
+- **`react-markdown`**: React 생태계 표준, App Router 서버 컴포넌트에서 그대로 동작, remark/rehype 플러그인 체인으로 확장 가능.
+- **`rehype-sanitize`**: hast(HTML AST) 단위에서 화이트리스트 기반 sanitize. `defaultSchema`(GitHub schema)는 검증된 기본값.
+- 대안 검토:
+  - `marked` + `DOMPurify`: 클라이언트 sanitize라 SSR에서 추가 처리 필요. 서버 환경 일치성 떨어짐.
+  - `unified` 직접 구성: 유연하나 보일러플레이트 큼. M1 범위에는 과설계.
+  - 자체 파서: 보안 위험 + 유지비용 — 검토에서 제외.
+
+### 허용 노드 / 차단 노드
+sanitize 스키마는 `rehype-sanitize` `defaultSchema` 기준으로 **추가 차단**:
+
+| 카테고리 | 정책 |
+|---|---|
+| 텍스트·인라인 | `strong`, `em`, `code`, `del`, `br` 허용 |
+| 블록 | `p`, `h1`–`h6`, `ul`, `ol`, `li`, `blockquote`, `hr`, `pre`+`code` 허용 |
+| 링크 | `a` 허용. **`href`는 `http:` / `https:` / mailto: / 상대 경로만**. `javascript:` / `data:` 차단 |
+| 이미지 | `img` 허용. `src`는 `https://` 또는 `/uploads/`만 |
+| 표 | `table`, `thead`, `tbody`, `tr`, `th`, `td` 허용 |
+| 위험 | `script`, `iframe`, `object`, `embed`, `style`, 인라인 이벤트(`onclick` 등) **차단** |
+| Raw HTML | 기본적으로 escape (rehype-sanitize 기본 동작) |
+
+> defaultSchema는 위 항목 대부분을 이미 충족. 추가 강화는 attributes 화이트리스트(특히 `a.href`, `img.src` 프로토콜)에서 진행.
+
+### 링크·이미지 보안 강화 (defense in depth)
+- 외부 링크(`<a>`)는 자동으로 `target="_blank" rel="noopener noreferrer"` 부착 — `react-markdown`의 `components.a` 커스텀으로 구현.
+- 이미지(`<img>`)는 `next/image` 또는 일반 `<img>` — M1은 일반 `<img>` + 화이트리스트 prefix 검증으로 시작. `next/image` 전환은 도메인 정책 확정 후 별도 ADR.
+
+### 구현 위치
+- 컴포넌트: `src/components/MarkdownRenderer.tsx` — 서버 컴포넌트, props `{ source: string }`.
+- 사용처: `src/app/solutions/[slug]/page.tsx`의 description 영역 — 기존 `whitespace-pre-line` `<div>` 교체.
+- 어드민 폼(편집·생성)은 Markdown 미리보기를 **M1에선 도입하지 않음** — 입력은 textarea 그대로, 미리보기 도입은 M2 결정.
+
+### 스타일링
+- Tailwind v4 환경. `@tailwindcss/typography` 플러그인은 v4 호환 검증 부담이 있어 **M1은 미사용**.
+- 대신 `MarkdownRenderer` 컨테이너에 최소 `prose-style` 클래스 직접 정의(헤딩 마진, 리스트 들여쓰기, 코드 배경색 등) — DESIGN_SYSTEM 토큰(`text-slate-*`, `bg-slate-100`) 활용.
+- `@tailwindcss/typography` 도입은 M2에서 별도 평가.
+
+### 테스트 정책
+- Vitest 단위: 허용 요소 렌더(headings, lists, code, link), 위험 요소 차단(script/iframe/onclick), 링크에 `rel="noopener noreferrer"` 자동 부착, `javascript:` href 제거.
+- E2E: 상세 페이지에 시드의 `**Bold**`가 `<strong>`으로 렌더되는지 회귀 확인.
+
+### 되돌릴 조건
+- `react-markdown` 또는 `rehype-sanitize`가 Next.js 16 / Tailwind v4와 비호환임이 드러나면 본 ADR을 Superseded 처리하고 대안(예: `marked` + `isomorphic-dompurify`) 재평가.
+- 운영 단계에서 사용자 입력(관리자 외) 컨텐츠가 도입되면 본 정책을 보강한 별도 ADR(예: 첨부파일·외부 임베드 정책)을 작성.
+
+---
