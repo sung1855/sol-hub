@@ -1,0 +1,178 @@
+// src/middleware.ts
+// 관리자 인증 가드 + rate limit — SECURITY_NOTES §2, §3
+// 공동 소유: backend + security (변경 전 security에 알림)
+import { NextRequest, NextResponse } from "next/server";
+import { getToken } from "next-auth/jwt";
+import { checkRateLimit } from "@/lib/rateLimit";
+
+// ──────────────────────────────────────────
+// rate limit 상수 (SECURITY_NOTES §3.2)
+// ──────────────────────────────────────────
+/** 로그인 시도: 10회 / 15분 */
+const LOGIN_LIMIT = 10;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+
+/** solutions CRUD: 60회 / 1시간 */
+const SOLUTIONS_WRITE_LIMIT = 60;
+const SOLUTIONS_WINDOW_MS = 60 * 60 * 1000;
+
+/** uploads: 20회 / 1시간 */
+const UPLOADS_LIMIT = 20;
+const UPLOADS_WINDOW_MS = 60 * 60 * 1000;
+
+// ──────────────────────────────────────────
+// 429 응답 생성 헬퍼 (SECURITY_NOTES §3.3)
+// ──────────────────────────────────────────
+function tooManyRequests(resetMs: number, endpoint: string, ip: string) {
+  const retryAfterSec = Math.ceil(resetMs / 1000);
+  // rate limit 초과 감사 로그 (SECURITY_NOTES §7.3)
+  console.log(`[middleware] rate limit exceeded ip=${ip} endpoint=${endpoint}`);
+  return new NextResponse(
+    JSON.stringify({ error: "요청이 너무 많습니다. 잠시 후 다시 시도하세요." }),
+    {
+      status: 429,
+      headers: {
+        "Content-Type": "application/json",
+        "Retry-After": String(retryAfterSec),
+      },
+    }
+  );
+}
+
+// ──────────────────────────────────────────
+// 401 응답 생성 헬퍼 (SECURITY_NOTES §7.1)
+// ──────────────────────────────────────────
+function unauthorized() {
+  return new NextResponse(
+    JSON.stringify({
+      error: { code: "unauthorized", message: "인증이 필요합니다." },
+    }),
+    {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    }
+  );
+}
+
+// ──────────────────────────────────────────
+// 실제 IP 추출
+// ──────────────────────────────────────────
+function getIp(req: NextRequest): string {
+  return (
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    req.headers.get("x-real-ip") ??
+    "unknown"
+  );
+}
+
+export async function middleware(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  const ip = getIp(req);
+
+  // ────────────────────────────────────────
+  // 1. /admin/login — rate limit 없이 통과 (로그인 폼 GET/POST 자유 접근)
+  //    로그인 시도의 rate limit은 /api/auth/callback/credentials 경로에서 적용
+  // ────────────────────────────────────────
+  if (pathname === "/admin/login") {
+    return NextResponse.next();
+  }
+
+  // ────────────────────────────────────────
+  // 2. /api/auth/callback/credentials (POST) — IP 기반 rate limit
+  //    TODO: M2에서 NextAuth events.signIn 콜백에서 email 포함 복합 키 rate limit 추가
+  //          (SECURITY_NOTES §3.2 IP+이메일 복합 키 정책 완전 구현)
+  // ────────────────────────────────────────
+  if (pathname === "/api/auth/callback/credentials" && req.method === "POST") {
+    const key = `login:${ip}`;
+    const result = checkRateLimit(key, LOGIN_LIMIT, LOGIN_WINDOW_MS);
+    if (!result.ok) {
+      return tooManyRequests(result.resetMs, pathname, ip);
+    }
+    return NextResponse.next();
+  }
+
+  // ────────────────────────────────────────
+  // 3. /api/solutions/* GET — 공개 읽기, 통과
+  // ────────────────────────────────────────
+  if (pathname.startsWith("/api/solutions") && req.method === "GET") {
+    return NextResponse.next();
+  }
+
+  // ────────────────────────────────────────
+  // 4. /api/solutions/* POST/PATCH/DELETE — JWT 검증 + IP rate limit
+  // ────────────────────────────────────────
+  if (
+    pathname.startsWith("/api/solutions") &&
+    ["POST", "PATCH", "DELETE"].includes(req.method)
+  ) {
+    const token = await getToken({
+      req,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+    if (!token || token.role !== "admin") {
+      return unauthorized();
+    }
+
+    const key = `solutions-write:${ip}`;
+    const result = checkRateLimit(key, SOLUTIONS_WRITE_LIMIT, SOLUTIONS_WINDOW_MS);
+    if (!result.ok) {
+      return tooManyRequests(result.resetMs, pathname, ip);
+    }
+
+    return NextResponse.next();
+  }
+
+  // ────────────────────────────────────────
+  // 5. /api/uploads/* — JWT 검증 + rate limit
+  // ────────────────────────────────────────
+  if (pathname.startsWith("/api/uploads")) {
+    const token = await getToken({
+      req,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+    if (!token || token.role !== "admin") {
+      return unauthorized();
+    }
+
+    const key = `uploads:${ip}`;
+    const result = checkRateLimit(key, UPLOADS_LIMIT, UPLOADS_WINDOW_MS);
+    if (!result.ok) {
+      return tooManyRequests(result.resetMs, pathname, ip);
+    }
+
+    return NextResponse.next();
+  }
+
+  // ────────────────────────────────────────
+  // 6. /admin/* (login 제외, 위에서 처리됨) — JWT 검증 + role 확인
+  //    실패 시 /admin/login?callbackUrl=<원래 경로> 리다이렉트 (302)
+  //    (SECURITY_NOTES §2.2 — 403 대신 리다이렉트로 정보 노출 최소화)
+  // ────────────────────────────────────────
+  if (pathname.startsWith("/admin")) {
+    const token = await getToken({
+      req,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+    if (!token || token.role !== "admin") {
+      const loginUrl = new URL("/admin/login", req.url);
+      loginUrl.searchParams.set("callbackUrl", req.nextUrl.pathname);
+      return NextResponse.redirect(loginUrl, 302);
+    }
+    return NextResponse.next();
+  }
+
+  return NextResponse.next();
+}
+
+// ──────────────────────────────────────────
+// matcher: 미들웨어가 실행될 경로 패턴 (SECURITY_NOTES §2.3)
+// /api/auth/callback/credentials 는 로그인 rate limit 적용용
+// ──────────────────────────────────────────
+export const config = {
+  matcher: [
+    "/admin/:path*",
+    "/api/solutions/:path*",
+    "/api/uploads/:path*",
+    "/api/auth/callback/credentials",
+  ],
+};
