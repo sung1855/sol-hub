@@ -1,0 +1,189 @@
+// src/app/api/uploads/route.test.ts
+// POST /api/uploads 핸들러 단위 테스트
+// @vitest-environment node
+// 환경 노트: jsdom 환경에서 NextRequest.formData() 결과가 File instanceof 검사를 통과하지 못함
+//   → @vitest-environment node docblock 으로 파일 단위 환경을 node 로 전환
+
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { NextRequest } from "next/server";
+
+// ─── auth mock ───────────────────────────────────────────────
+vi.mock("@/lib/auth", () => ({
+  auth: vi.fn().mockResolvedValue(null),
+}));
+
+// ─── node:fs/promises mock ───────────────────────────────────
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  return {
+    ...actual,
+    mkdir: vi.fn().mockResolvedValue(undefined),
+    writeFile: vi.fn().mockResolvedValue(undefined),
+  };
+});
+
+// ─── file-type mock ──────────────────────────────────────────
+// 핸들러가 dynamic import("file-type") 사용 — vi.mock 으로 정적 교체
+vi.mock("file-type", () => ({
+  fileTypeFromBuffer: vi.fn(),
+}));
+
+// mock 설정 후 임포트
+import { POST } from "./route";
+import { auth } from "@/lib/auth";
+import * as fileType from "file-type";
+
+const mockAuth = auth as ReturnType<typeof vi.fn>;
+const mockFileTypeFromBuffer = fileType.fileTypeFromBuffer as ReturnType<typeof vi.fn>;
+
+// 관리자 세션 mock 헬퍼
+function mockAdminSession() {
+  mockAuth.mockResolvedValue({
+    user: { id: "admin-id-1", email: "admin@example.com", role: "admin" },
+  });
+}
+
+// 최소 PNG magic bytes
+const PNG_MAGIC = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+// FormData + File 을 포함한 NextRequest 생성 헬퍼
+function makeUploadRequest(file: File | null): NextRequest {
+  const fd = new FormData();
+  if (file) fd.append("file", file);
+  return new NextRequest("http://test/api/uploads", {
+    method: "POST",
+    body: fd,
+  });
+}
+
+describe("POST /api/uploads", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  // ─── 인증 ───────────────────────────────────────────────────
+  it("auth() 가 null 이면 401 과 error.code='unauthorized' 를 반환한다", async () => {
+    mockAuth.mockResolvedValue(null);
+
+    const req = makeUploadRequest(
+      new File([PNG_MAGIC], "test.png", { type: "image/png" })
+    );
+
+    const res = await POST(req);
+    expect(res.status).toBe(401);
+    const body = await res.json();
+    expect(body.error.code).toBe("unauthorized");
+  });
+
+  // ─── 파일 누락 ──────────────────────────────────────────────
+  it("file 필드가 없으면 400 과 error.code='missing_file' 를 반환한다", async () => {
+    mockAdminSession();
+
+    // file 없이 빈 FormData 전송
+    const req = makeUploadRequest(null);
+
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe("missing_file");
+  });
+
+  // ─── 크기 초과 ──────────────────────────────────────────────
+  it("file.size > 2MB 이면 413 과 error.code='file_too_large' 를 반환한다", async () => {
+    mockAdminSession();
+
+    // 2MB + 1 byte 파일 (실제 File 객체 생성)
+    const oversizedBuffer = new Uint8Array(2 * 1024 * 1024 + 1);
+    const oversizedFile = new File([oversizedBuffer], "large.png", {
+      type: "image/png",
+    });
+
+    const req = makeUploadRequest(oversizedFile);
+
+    const res = await POST(req);
+    expect(res.status).toBe(413);
+    const body = await res.json();
+    expect(body.error.code).toBe("file_too_large");
+  });
+
+  // ─── magic bytes 불일치 ─────────────────────────────────────
+  it("fileTypeFromBuffer 가 null 반환 시 400 과 error.code='invalid_image' 를 반환한다", async () => {
+    mockAdminSession();
+
+    // null 반환 = 파일 타입 감지 불가
+    mockFileTypeFromBuffer.mockResolvedValue(null);
+
+    const textFile = new File([Buffer.from("hello world")], "test.txt", {
+      type: "text/plain",
+    });
+
+    const req = makeUploadRequest(textFile);
+
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe("invalid_image");
+  });
+
+  it("fileTypeFromBuffer 가 허용되지 않는 MIME(image/gif) 반환 시 400 과 error.code='invalid_image' 를 반환한다", async () => {
+    mockAdminSession();
+
+    // gif 는 허용 목록에 없음
+    mockFileTypeFromBuffer.mockResolvedValue({ mime: "image/gif", ext: "gif" });
+
+    const gifFile = new File([new Uint8Array([0x47, 0x49, 0x46])], "test.gif", {
+      type: "image/gif",
+    });
+
+    const req = makeUploadRequest(gifFile);
+
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe("invalid_image");
+  });
+
+  // ─── 정상 PNG 업로드 ────────────────────────────────────────
+  it("정상 PNG 업로드 시 201 과 /uploads/<uuid>.png 형식의 data.url 을 반환한다", async () => {
+    mockAdminSession();
+
+    // PNG 감지 결과 mock
+    mockFileTypeFromBuffer.mockResolvedValue({ mime: "image/png", ext: "png" });
+
+    const pngFile = new File([PNG_MAGIC], "photo.png", { type: "image/png" });
+    const req = makeUploadRequest(pngFile);
+
+    const res = await POST(req);
+    expect(res.status).toBe(201);
+
+    const body = await res.json();
+    expect(body.data).toBeDefined();
+    // UUID v4 형식 + .png 확장자 검증
+    expect(body.data.url).toMatch(
+      /^\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png$/
+    );
+  });
+
+  // ─── 정상 JPEG 업로드 ───────────────────────────────────────
+  it("정상 JPEG 업로드 시 201 과 /uploads/<uuid>.jpg 형식의 data.url 을 반환한다", async () => {
+    mockAdminSession();
+
+    mockFileTypeFromBuffer.mockResolvedValue({ mime: "image/jpeg", ext: "jpg" });
+
+    // JPEG magic bytes: 0xFF 0xD8 0xFF
+    const jpgFile = new File(
+      [new Uint8Array([0xff, 0xd8, 0xff, 0xe0])],
+      "photo.jpg",
+      { type: "image/jpeg" }
+    );
+    const req = makeUploadRequest(jpgFile);
+
+    const res = await POST(req);
+    expect(res.status).toBe(201);
+
+    const body = await res.json();
+    expect(body.data.url).toMatch(
+      /^\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/
+    );
+  });
+});
