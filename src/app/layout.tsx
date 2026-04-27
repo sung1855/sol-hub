@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -25,12 +26,13 @@ export default function RootLayout({
         {/* 상단 sticky 헤더 */}
         <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
           <div className="max-w-7xl mx-auto px-4 sm:px-8 h-14 flex items-center justify-between">
-            <a
+            {/* next/link 사용 — ESLint no-html-link-for-pages 준수 */}
+            <Link
               href="/"
               className="text-lg font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded"
             >
               sol-hub
-            </a>
+            </Link>
             {/* 우측 영역 — M2에서 어드민 링크 추가 예정 */}
           </div>
         </header>
