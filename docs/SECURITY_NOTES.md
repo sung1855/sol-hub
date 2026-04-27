@@ -330,16 +330,17 @@ M1에서는 `console.log` 수준으로 시작해도 무방하다. M4+ 이전에 
 
 ## 체크리스트 (Backend/Frontend 구현 후 Security 리뷰 전 자가 점검)
 
-- [ ] `NEXTAUTH_SECRET`이 `.env.local`에만 존재하고 `.env.example`에는 자리표시자만 있는가
-- [ ] `.env.local`이 `.gitignore`에 포함되어 있는가
-- [ ] `NEXTAUTH_SECRET`이 32바이트 이상 랜덤 값인가 (`openssl rand -base64 32` 등)
-- [ ] `middleware.ts`의 `matcher`가 `/admin/:path*`, `/api/solutions/:path*`, `/api/uploads/:path*`를 포함하는가
-- [ ] `/admin/login` 경로는 matcher에 포함하되 미들웨어 내부에서 인증 검사 없이 통과 처리하는가
-- [ ] JWT 콜백에서 `role` 클레임이 주입되고 미들웨어에서 검증되는가
-- [ ] 로그인 엔드포인트에 IP + 이메일 복합 키 rate limit이 적용되는가
-- [ ] 업로드 핸들러에서 Magic bytes 검증을 수행하는가
-- [ ] 업로드 파일명이 UUID로 정규화되는가
-- [ ] 업로드 저장 경로에 jail check가 있는가
-- [ ] `$queryRawUnsafe` / `$executeRawUnsafe` 사용이 없는가
-- [ ] 500 에러 응답에 스택트레이스나 내부 메시지가 포함되지 않는가
-- [ ] `pnpm audit` 통과 (High 이상 취약점 없음)
+<!-- M1 Security 리뷰 완료: 2026-04-24. 판정 기준: PASS/FAIL/WARN -->
+- [x] `NEXTAUTH_SECRET`이 `.env.local`에만 존재하고 `.env.example`에는 자리표시자만 있는가
+- [x] `.env.local`이 `.gitignore`에 포함되어 있는가
+- [ ] `NEXTAUTH_SECRET`이 32바이트 이상 랜덤 값인가 (`openssl rand -base64 32` 등) <!-- 미충족 사유: 런타임 실제 값 검증 불가. .env.example 자리표시자 문자열이 짧음. 운영 배포 전 직접 확인 필요 -->
+- [x] `middleware.ts`의 `matcher`가 `/admin/:path*`, `/api/solutions/:path*`, `/api/uploads/:path*`를 포함하는가
+- [x] `/admin/login` 경로는 matcher에 포함하되 미들웨어 내부에서 인증 검사 없이 통과 처리하는가
+- [x] JWT 콜백에서 `role` 클레임이 주입되고 미들웨어에서 검증되는가
+- [ ] 로그인 엔드포인트에 IP + 이메일 복합 키 rate limit이 적용되는가 <!-- 미충족 사유: M1 구현은 IP 단독 키만 사용. 이메일 복합 키는 M2 TODO로 명시됨(middleware.ts 82~84라인). ACCEPTABLE (M1 범위 내 인정) -->
+- [ ] 업로드 핸들러에서 Magic bytes 검증을 수행하는가 <!-- 미충족 사유: M1에서 업로드 핸들러 미구현. M2 업로드 슬라이스에서 구현 필요 -->
+- [ ] 업로드 파일명이 UUID로 정규화되는가 <!-- 미충족 사유: M1에서 업로드 핸들러 미구현 -->
+- [ ] 업로드 저장 경로에 jail check가 있는가 <!-- 미충족 사유: M1에서 업로드 핸들러 미구현 -->
+- [x] `$queryRawUnsafe` / `$executeRawUnsafe` 사용이 없는가
+- [x] 500 에러 응답에 스택트레이스나 내부 메시지가 포함되지 않는가
+- [ ] `pnpm audit` 통과 (High 이상 취약점 없음) <!-- 미충족 사유: 리뷰 시점 미실행. 별도 확인 필요 -->
