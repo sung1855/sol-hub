@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { ChevronLeft, ExternalLink } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { Badge } from "@/components/ui/badge";
+import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 
 interface PageProps {
   // Next.js 16: params는 Promise 타입
@@ -116,12 +117,8 @@ export default async function SolutionDetailPage({ params }: PageProps) {
       {/* 요약 */}
       <p className="text-base text-slate-700 mb-6 leading-relaxed">{summary}</p>
 
-      {/* 설명 본문 — M1: whitespace-pre-line으로 줄바꿈만 보존 (Markdown 렌더는 별도 ADR 결정 후) */}
-      {description && (
-        <div className="text-base text-slate-700 leading-relaxed whitespace-pre-line">
-          {description}
-        </div>
-      )}
+      {/* 설명 본문 — ADR-0010: react-markdown + rehype-sanitize 기반 Markdown 렌더 */}
+      {description && <MarkdownRenderer source={description} />}
     </div>
   );
 }
