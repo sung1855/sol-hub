@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { solutionUpdateSchema } from "@/lib/validators/solution";
+import { deleteUploadFile } from "@/lib/uploadCleanup";
 
 // Next.js 16에서 동적 라우트 params는 Promise로 전달됨
 export async function GET(
@@ -101,6 +102,15 @@ export async function PATCH(
     );
   }
 
+  // 썸네일 교체 시 정리할 옛 URL 추출
+  // thumbnailUrl 필드가 명시적으로 포함됐고 옛 값과 다를 때만 정리
+  const oldThumbnailUrl: string | null = existing.thumbnailUrl;
+  const newThumbnailUrl = parsed.data.thumbnailUrl;
+  const shouldCleanup =
+    "thumbnailUrl" in parsed.data &&
+    newThumbnailUrl !== oldThumbnailUrl &&
+    oldThumbnailUrl !== null;
+
   try {
     const updated = await prisma.solution.update({
       where: { slug },
@@ -111,6 +121,12 @@ export async function PATCH(
     console.log(
       `[audit] ${new Date().toISOString()} solution.update adminId=${session.user.id} slug=${slug} fields=${changedFields}`
     );
+
+    // DB 업데이트 성공 후 옛 썸네일 파일 정리 (실패해도 응답 영향 없음)
+    if (shouldCleanup) {
+      await deleteUploadFile(oldThumbnailUrl);
+    }
+
     return NextResponse.json({ data: updated }, { status: 200 });
   } catch (err: unknown) {
     // 새 slug가 이미 사용 중인 경우
@@ -158,12 +174,19 @@ export async function DELETE(
     );
   }
 
+  // 삭제 전 썸네일 URL 보존 — DB 삭제 후 파일 정리에 사용
+  const thumbnailToDelete = existing.thumbnailUrl;
+
   try {
     await prisma.solution.delete({ where: { slug } });
     // 감사 로그 (SECURITY_NOTES §7.3)
     console.log(
       `[audit] ${new Date().toISOString()} solution.delete adminId=${session.user.id} slug=${slug} id=${existing.id}`
     );
+
+    // DB 삭제 성공 후 썸네일 파일 정리 (실패해도 응답 영향 없음)
+    await deleteUploadFile(thumbnailToDelete);
+
     // 204 No Content — body 없음
     return new NextResponse(null, { status: 204 });
   } catch (err) {
