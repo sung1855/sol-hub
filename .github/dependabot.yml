@@ -1,0 +1,60 @@
+# Dependabot 설정 — ADR-0012
+# GitHub Dependabot이 의존성 업데이트를 주간 자동 PR로 발행
+# 메이저는 ignore (별도 수동 검토), 마이너·패치만 그룹화 PR
+
+version: 2
+
+updates:
+  # ── npm (pnpm 호환) ────────────────────────────────────────
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Seoul"
+    # SECURITY_NOTES §6.2 SLA에 따라 critical은 별도 channel(security alerts)
+    # 일반 업데이트는 그룹화로 노이즈 감소
+    open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
+      - "automated"
+    groups:
+      prod-deps:
+        dependency-type: "production"
+        update-types:
+          - "minor"
+          - "patch"
+      dev-deps:
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"
+    # ADR-0012: 메이저 업데이트는 자동 PR에서 제외 (수동 검토 후 별도 진행)
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
+
+  # ── GitHub Actions ────────────────────────────────────────
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Seoul"
+    open-pull-requests-limit: 3
+    labels:
+      - "dependencies"
+      - "automated"
+      - "github-actions"
+    groups:
+      actions:
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"

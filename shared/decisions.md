@@ -382,3 +382,52 @@ object-src 'none';
 - preload 등록은 도메인 확정 후 별도 ADR.
 
 ---
+
+## ADR-0012 — 의존성 자동 업데이트: Dependabot
+
+- **일자**: 2026-04-27
+- **상태**: Accepted
+- **참여**: Orchestrator (결정), Security (정책 검토 위임), Backend (구현 위임)
+- **결정**: SECURITY_NOTES §10.5의 향후 과제를 닫는다. **GitHub Dependabot**을 활성화해 보안 취약점·메이저 외 업데이트를 자동 PR로 발행한다. 대안인 Renovate는 설정 부담이 더 크고 공급사 다양성이 우선순위가 아니므로 채택하지 않는다.
+
+### 결정 근거
+- GitHub Actions CI(ADR 미작성, `.github/workflows/ci.yml`로 운영 중)와 동일한 GitHub 생태계 — 별도 가입·키 발급 불필요.
+- `pnpm` 지원이 안정적(GitHub 공식 도큐먼트 기준).
+- 설정 파일(`.github/dependabot.yml`) 한 개로 시작 가능. 이후 Renovate 전환은 비용 < 편익이 명확해질 때 별도 ADR로 평가.
+
+### 정책
+
+#### 업데이트 대상 ecosystem
+
+| ecosystem | 디렉터리 | 빈도 | 그룹화 |
+|---|---|---|---|
+| `npm` (pnpm 호환) | `/` | weekly (월요일 09:00 KST) | dev/prod 분리 |
+| `github-actions` | `/` | weekly | 단일 그룹 |
+
+#### 메이저 업데이트 정책
+- **메이저는 ignore** — 의도하지 않은 호환성 깨짐을 방지. 명시적 수동 검토 후 별도 PR로 진행.
+- 마이너·패치만 자동 PR. SECURITY_NOTES §6.2 SLA(High 24h, Critical 24h, Moderate 다음 스프린트)에 따라 Dependabot security alerts(별도 채널)로 critical 보안 패치는 우선 처리.
+
+#### 그룹화
+주간에 같은 ecosystem에서 여러 패치가 발견되면 **단일 PR로 묶음** — 리뷰 부담 감소.
+- `dev-deps` 그룹: `devDependencies` 전체.
+- `prod-deps` 그룹: `dependencies` 전체.
+- 두 그룹은 분리 — dev 변경이 prod 변경과 섞이지 않도록.
+
+#### Reviewer / Labeler
+- Reviewer: 미지정(M1 단계는 사용자 1인 운영). M2에서 Owner/CODEOWNERS 도입.
+- Labels: `dependencies`, `automated`. PR 제목 prefix는 Dependabot 기본값(`build(deps): ...`).
+
+### 보안 알림 (Security Alerts)
+- Dependabot security alerts는 GitHub UI에서 별도 활성화 필요(`Settings → Security → Dependabot alerts`). 본 ADR은 활성화를 권고만 하고 설정 파일에는 영향 없음.
+- High/Critical alert는 SECURITY_NOTES §6.2 SLA에 따라 처리.
+
+### CI 상호작용
+- Dependabot PR도 본 프로젝트의 `.github/workflows/ci.yml`을 트리거 — 머지 전 자동 회귀 방어 보장.
+- 의존성 업그레이드 후 `pnpm audit:high`가 깨지면 머지 차단.
+
+### 되돌릴 조건
+- 의존성 PR 노이즈가 일주일에 5건 이상 누적되어 작업 흐름을 방해하면 빈도를 monthly로 하향하거나 Renovate(더 정교한 schedule/auto-merge)로 전환.
+- 모노레포(`pnpm-workspace.yaml`)가 도입되어 디렉터리별 정책이 필요해지면 본 ADR을 보강.
+
+---
