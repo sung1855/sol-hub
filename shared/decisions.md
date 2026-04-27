@@ -320,3 +320,65 @@ sanitize 스키마는 `rehype-sanitize` `defaultSchema` 기준으로 **추가 �
 - 운영 단계에서 사용자 입력(관리자 외) 컨텐츠가 도입되면 본 정책을 보강한 별도 ADR(예: 첨부파일·외부 임베드 정책)을 작성.
 
 ---
+
+## ADR-0011 — CSP / HSTS 정책 및 운영 헤더 분기
+
+- **일자**: 2026-04-27
+- **상태**: Accepted
+- **참여**: Orchestrator (결정), Security (정책 검토 위임), Backend (구현 위임)
+- **결정**: SECURITY_NOTES §10.1·§10.2의 향후 과제 항목을 닫는다.
+  - **CSP**: M1에서 `Report-Only` 모드로 시작. 위반 보고를 1주 이상 모니터링 후 `enforce`로 승격.
+  - **HSTS**: `NODE_ENV === "production"`이고 요청이 HTTPS일 때만 `Strict-Transport-Security` 부착. `max-age=31536000; includeSubDomains` (preload는 도메인 확정 후 별도 ADR).
+  - 두 헤더 모두 `next.config.ts`의 `headers()` 함수 안에서 환경 분기로 추가 — 기존 5종 헤더는 그대로 유지.
+
+### CSP 정책 (Report-Only 시작)
+
+다음을 베이스라인으로 채택. 추후 위반 보고가 누적되면 enforce로 승격하면서 화이트리스트 보강.
+
+```
+default-src 'self';
+img-src 'self' data: blob: https:;
+script-src 'self' 'unsafe-inline';
+style-src 'self' 'unsafe-inline';
+font-src 'self' data:;
+connect-src 'self';
+frame-ancestors 'none';
+base-uri 'self';
+form-action 'self';
+object-src 'none';
+```
+
+- **`'unsafe-inline'` (script/style)**: M1 단계에서 Next.js가 hydration용 인라인 스크립트와 shadcn 인라인 스타일을 사용하므로 잠정 허용. M2에서 nonce 방식 도입을 별도 ADR로 평가.
+- **`img-src ... https:`**: 외부 썸네일을 허용해야 하기 때문에 https 전체 허용. 도메인 화이트리스트로 좁히는 것은 도메인 정책 ADR과 동시 처리.
+- **`frame-ancestors 'none'`**: `X-Frame-Options: DENY`와 동일 효과 — Clickjacking 차단.
+- **`object-src 'none'`**: 플러그인 콘텐츠 완전 차단.
+
+### 환경 분기
+
+| 환경 | CSP | HSTS |
+|---|---|---|
+| dev (`NODE_ENV !== "production"`) | **부착 안 함** (Next.js HMR과 충돌) | 부착 안 함 |
+| prod (`NODE_ENV === "production"`) | `Content-Security-Policy-Report-Only`로 부착 | 부착 (HTTPS 가정) |
+
+- 프로덕션은 보통 HTTPS 종단점(Vercel·Cloud Run 등) 뒤에서 동작하므로 HSTS 부착이 안전. 만약 HTTPS 미보장 환경에 배포할 경우 본 ADR을 부분 비활성하는 환경변수(`SOLHUB_HSTS=0`)로 회피 가능 — 단 가능한 한 HTTPS 종단점 사용 권고.
+
+### 위반 보고 (선택)
+
+`Content-Security-Policy-Report-Only`의 `report-uri` 또는 `report-to`는 M1에서 미설정. 위반 발견은 브라우저 개발자 도구 콘솔로 수동 모니터링. 외부 리포트 엔드포인트 도입은 M3+에서 별도 ADR.
+
+### 구현 위치
+
+- `next.config.ts`의 `headers()` 함수 안에서 `process.env.NODE_ENV`로 분기 — dev/prod 헤더 배열을 다르게 구성.
+- 기존 5종 헤더(X-Frame-Options 등)는 항상 부착.
+
+### 테스트 정책
+
+- Vitest: `next.config.ts`는 정적 import 어렵고 직접 단위 테스트 부적합 — **테스트 안 작성**. 검증은 빌드 통과 + 수동 헤더 확인으로 갈음.
+- E2E 또는 dev curl 검증: 개발 모드에선 CSP 헤더가 없고, prod 빌드(`NODE_ENV=production pnpm build && pnpm start`) 시 부착되는지 1회 수동 확인 후 ADR 클로즈.
+
+### 되돌릴 조건
+
+- CSP가 정상 페이지 동작을 깨뜨리면(hydration 실패, shadcn 스타일 깨짐 등) 본 ADR을 부분 Superseded 처리하고 enforce 승격 시점을 늦추거나 화이트리스트를 보강.
+- preload 등록은 도메인 확정 후 별도 ADR.
+
+---
