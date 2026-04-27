@@ -331,16 +331,20 @@ M1에서는 `console.log` 수준으로 시작해도 무방하다. M4+ 이전에 
 ## 체크리스트 (Backend/Frontend 구현 후 Security 리뷰 전 자가 점검)
 
 <!-- M1 Security 리뷰 완료: 2026-04-24. 판정 기준: PASS/FAIL/WARN -->
+<!-- M1+업로드슬라이스 Security 리뷰 완료: 2026-04-24. -->
 - [x] `NEXTAUTH_SECRET`이 `.env.local`에만 존재하고 `.env.example`에는 자리표시자만 있는가
 - [x] `.env.local`이 `.gitignore`에 포함되어 있는가
 - [ ] `NEXTAUTH_SECRET`이 32바이트 이상 랜덤 값인가 (`openssl rand -base64 32` 등) <!-- 미충족 사유: 런타임 실제 값 검증 불가. .env.example 자리표시자 문자열이 짧음. 운영 배포 전 직접 확인 필요 -->
 - [x] `middleware.ts`의 `matcher`가 `/admin/:path*`, `/api/solutions/:path*`, `/api/uploads/:path*`를 포함하는가
 - [x] `/admin/login` 경로는 matcher에 포함하되 미들웨어 내부에서 인증 검사 없이 통과 처리하는가
 - [x] JWT 콜백에서 `role` 클레임이 주입되고 미들웨어에서 검증되는가
-- [ ] 로그인 엔드포인트에 IP + 이메일 복합 키 rate limit이 적용되는가 <!-- 미충족 사유: M1 구현은 IP 단독 키만 사용. 이메일 복합 키는 M2 TODO로 명시됨(middleware.ts 82~84라인). ACCEPTABLE (M1 범위 내 인정) -->
-- [ ] 업로드 핸들러에서 Magic bytes 검증을 수행하는가 <!-- 미충족 사유: M1에서 업로드 핸들러 미구현. M2 업로드 슬라이스에서 구현 필요 -->
-- [ ] 업로드 파일명이 UUID로 정규화되는가 <!-- 미충족 사유: M1에서 업로드 핸들러 미구현 -->
-- [ ] 업로드 저장 경로에 jail check가 있는가 <!-- 미충족 사유: M1에서 업로드 핸들러 미구현 -->
+- [ ] 로그인 엔드포인트에 IP + 이메일 복합 키 rate limit이 적용되는가 <!-- 미충족 사유: IP 단독 키만 사용. 이메일 복합 키는 M2 TODO로 middleware.ts 82~84라인에 명시됨. ACCEPTABLE (M1 범위 내 인정) -->
+- [x] 업로드 핸들러에서 Magic bytes 검증을 수행하는가 <!-- 충족: file-type 라이브러리로 magic bytes 검증 구현. src/app/api/uploads/route.ts:74~87 -->
+- [x] 업로드 파일명이 UUID로 정규화되는가 <!-- 충족: crypto.randomUUID() + MIME 기반 확장자. src/app/api/uploads/route.ts:93 -->
+- [x] 업로드 저장 경로에 jail check가 있는가 <!-- 충족: path.resolve() + startsWith(resolvedDir + path.sep) 검사. src/app/api/uploads/route.ts:99~107 -->
 - [x] `$queryRawUnsafe` / `$executeRawUnsafe` 사용이 없는가
 - [x] 500 에러 응답에 스택트레이스나 내부 메시지가 포함되지 않는가
 - [ ] `pnpm audit` 통과 (High 이상 취약점 없음) <!-- 미충족 사유: 리뷰 시점 미실행. 별도 확인 필요 -->
+- [ ] `externalUrl` Zod 검증에서 `javascript:` / `data:` 등 위험 스키마를 차단하는가 <!-- FAIL: z.string().url()은 javascript: URL을 통과시킴. SECURITY_NOTES §5 §10 참고. BLOCKING — 운영 전 수정 필요 -->
+- [ ] 업로드 핸들러에서 `req.formData()` 호출 전 Content-Length 기반 선제 차단이 있는가 <!-- WARN: file.size 검사는 파싱 완료 후 적용. Next.js 기본 body 한계(4MB)가 존재하나 명시적 설정 없음. M2 권고 -->
+- [ ] 감사 로그에 timestamp가 포함되는가 <!-- WARN: 현재 console.log 출력에 timestamp 없음. Node.js 런타임 기본 출력 의존. M2 구조화 로거 도입 시 보완 권고 -->
