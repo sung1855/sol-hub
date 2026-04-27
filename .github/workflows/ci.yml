@@ -1,0 +1,126 @@
+# CI 파이프라인 — 모든 push/PR 대상 자동 회귀 차단
+# ADR-0007: CI Postgres는 services 컨테이너 사용 (로컬은 Windows 네이티브)
+# SECURITY_NOTES §6.1: pnpm audit --audit-level=high 실패 시 CI 블록
+
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+# 동일 브랜치에서 이전 실행을 자동 취소 (중복 실행 방지)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Type-check / Lint / Test / Audit / E2E
+    runs-on: ubuntu-latest
+
+    # E2E 전용 Postgres 컨테이너 (Postgres 17, ADR-0007 버전 고정)
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sol_hub_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      # ── 소스 체크아웃 ──────────────────────────────────────────
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ── pnpm + Node 환경 세팅 ──────────────────────────────────
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+
+      # ── 의존성 설치 (lockfile 변조 방지) ──────────────────────
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # ── 타입 체크 ──────────────────────────────────────────────
+      - name: Type-check
+        run: pnpm typecheck
+
+      # ── ESLint ─────────────────────────────────────────────────
+      - name: Lint
+        run: pnpm lint
+
+      # ── Vitest 유닛/컴포넌트 테스트 ───────────────────────────
+      - name: Unit tests
+        run: pnpm test
+
+      # ── 보안 감사 (High 이상은 CI 블록, Moderate 이하는 경고) ─
+      # SECURITY_NOTES §6.1: High+ → fail / Moderate- → warn only
+      - name: Audit — high+ (블록)
+        run: pnpm audit:high
+
+      - name: Audit — moderate (경고만, 실패 무시)
+        run: pnpm audit --audit-level=moderate || true
+
+      # ── Playwright Chromium 브라우저 캐시 ─────────────────────
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
+
+      # ── Playwright Chromium 설치 (캐시 미스 시) ───────────────
+      - name: Install Playwright Chromium
+        # 캐시가 없을 때만 --with-deps(OS 레벨 패키지 포함) 설치
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      # ── E2E 전 DB 준비 ────────────────────────────────────────
+      # pnpm prisma migrate deploy = 프로덕션 방식 (dev 아님)
+      - name: Run DB migrations
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sol_hub_test
+        run: pnpm exec prisma migrate deploy
+
+      # prisma.config.ts의 seed 명령은 dotenv -e .env.local을 경유하므로
+      # CI에서 .env.local이 없어 실패함 → tsx 직접 호출로 우회
+      - name: Seed DB
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sol_hub_test
+        run: pnpm exec tsx prisma/seed.ts
+
+      # ── Playwright E2E ─────────────────────────────────────────
+      # webServer = pnpm dev --port 3000 (playwright.config.ts에 정의됨)
+      # reuseExistingServer: true 이므로 dev 서버를 여기서 직접 띄울 필요 없음
+      - name: E2E tests
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sol_hub_test
+          NEXTAUTH_URL: http://localhost:3000
+          # CI 전용 더미 시크릿 — 프로덕션 값 절대 사용 금지
+          NEXTAUTH_SECRET: ci-test-secret-32bytes-or-more-random-aaaa
+        run: pnpm e2e --reporter=line
+
+      # ── E2E 실패 시 리포트 업로드 ─────────────────────────────
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
