@@ -11,10 +11,12 @@ const prisma = new PrismaClient({ adapter });
 
 async function main() {
   // 관리자 계정 upsert (email 기준)
-  const passwordHash = await bcrypt.hash("change-me", 10);
+  // SECURITY_NOTES §1.1 — bcrypt cost factor 12 이상
+  const passwordHash = await bcrypt.hash("change-me", 12);
   const admin = await prisma.adminUser.upsert({
     where: { email: "admin@example.com" },
-    update: {},
+    // 재시드 시 항상 최신 해시(cost 12)로 갱신되도록 update에도 passwordHash 포함
+    update: { passwordHash },
     create: {
       email: "admin@example.com",
       passwordHash,
