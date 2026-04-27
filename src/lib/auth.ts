@@ -33,13 +33,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!ok) {
           // 로그인 실패 감사 로그 (SECURITY_NOTES §7.3) — 민감 정보 제외
           console.log(
-            `[auth] login failed email=${email.replace(/(.{2}).+(@.+)/, "$1***$2")}`
+            `[audit] ${new Date().toISOString()} login failed email=${email.replace(/(.{2}).+(@.+)/, "$1***$2")}`
           );
           return null;
         }
 
         // 로그인 성공 감사 로그 (SECURITY_NOTES §7.3) — 비밀번호/해시 절대 기록 금지
-        console.log(`[auth] login success email=${email}`);
+        console.log(`[audit] ${new Date().toISOString()} login success email=${email}`);
 
         return { id: user.id, email: user.email, role: "admin" as const };
       },

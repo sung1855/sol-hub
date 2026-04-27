@@ -1,0 +1,56 @@
+// src/lib/validators/solution.ts
+// Solution 생성/수정 입력값 Zod 검증 스키마
+import { z } from "zod";
+
+// slug 규칙: 영어 소문자, 숫자, 하이픈만. 양 끝 하이픈 금지, 연속 하이픈 금지
+const slugRegex = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// thumbnailUrl: 절대 URL(https?://) 또는 자체 /uploads/ 경로만 허용
+// 빈 문자열은 null로 변환하여 처리
+const thumbnailUrlSchema = z
+  .string()
+  .regex(
+    /^(https?:\/\/|\/uploads\/)/,
+    "썸네일 URL은 https:// 또는 /uploads/ 로 시작해야 합니다."
+  )
+  .max(500)
+  .nullable()
+  .optional()
+  .transform((val) => (val === "" ? null : val));
+
+export const solutionCreateSchema = z.object({
+  slug: z
+    .string()
+    .min(1)
+    .max(80)
+    .regex(slugRegex, "슬러그는 영어 소문자, 숫자, 하이픈만 사용하세요."),
+  title: z.string().min(1).max(200),
+  // DATA_MODEL §1.1: summary <=160 제약
+  summary: z.string().min(1).max(160),
+  description: z.string().max(50_000).nullable().optional(),
+  thumbnailUrl: thumbnailUrlSchema,
+  // BLOCK-1: javascript:/data: 등 위험 스키마 차단 — http/https만 허용 (SECURITY_NOTES §5)
+  externalUrl: z
+    .string()
+    .url("올바른 URL 형식이 아닙니다.")
+    .max(500)
+    .refine(
+      (val) => {
+        try {
+          const { protocol } = new URL(val);
+          return protocol === "https:" || protocol === "http:";
+        } catch {
+          return false;
+        }
+      },
+      { message: "http:// 또는 https:// 스키마만 허용됩니다." }
+    ),
+  tags: z.array(z.string().min(1).max(40)).max(20).default([]),
+  published: z.boolean().default(true),
+});
+
+// PATCH에서 부분 수정 허용 — 모든 필드 optional
+export const solutionUpdateSchema = solutionCreateSchema.partial();
+
+export type SolutionCreateInput = z.infer<typeof solutionCreateSchema>;
+export type SolutionUpdateInput = z.infer<typeof solutionUpdateSchema>;

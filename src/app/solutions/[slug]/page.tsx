@@ -51,6 +51,13 @@ export default async function SolutionDetailPage({ params }: PageProps) {
     tags,
   } = solution;
 
+  // BLOCK-2: DB 직접 삽입·레거시 데이터 등 검증 우회 대비 렌더 사이드 이중 방어
+  // externalUrl이 http/https가 아니면 '#'으로 대체 (javascript: 등 위험 스키마 차단)
+  const safeExternalUrl =
+    externalUrl.startsWith("https://") || externalUrl.startsWith("http://")
+      ? externalUrl
+      : "#";
+
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-8 py-12">
       {/* 목록으로 돌아가기 링크 */}
@@ -93,7 +100,7 @@ export default async function SolutionDetailPage({ params }: PageProps) {
       {/* 외부 이동 CTA 버튼 — DESIGN_SYSTEM §7.1, A11y */}
       <div className="flex items-center gap-3 mb-8">
         <a
-          href={externalUrl}
+          href={safeExternalUrl}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`${title} 프로젝트 열기 (새 탭에서 열림)`}

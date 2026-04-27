@@ -26,7 +26,7 @@ const UPLOADS_WINDOW_MS = 60 * 60 * 1000;
 function tooManyRequests(resetMs: number, endpoint: string, ip: string) {
   const retryAfterSec = Math.ceil(resetMs / 1000);
   // rate limit 초과 감사 로그 (SECURITY_NOTES §7.3)
-  console.log(`[middleware] rate limit exceeded ip=${ip} endpoint=${endpoint}`);
+  console.log(`[audit] ${new Date().toISOString()} rate limit exceeded ip=${ip} endpoint=${endpoint}`);
   return new NextResponse(
     JSON.stringify({ error: "요청이 너무 많습니다. 잠시 후 다시 시도하세요." }),
     {
