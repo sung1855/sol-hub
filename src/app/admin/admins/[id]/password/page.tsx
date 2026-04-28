@@ -1,0 +1,45 @@
+// src/app/admin/admins/[id]/password/page.tsx
+// 관리자 비밀번호 변경 페이지 — 서버 컴포넌트
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/db";
+import { PasswordChangeForm } from "../../_components/PasswordChangeForm";
+
+// Next.js 16: params는 Promise
+interface PageProps {
+  params: Promise<{ id: string }>;
+}
+
+export default async function PasswordChangePage({ params }: PageProps) {
+  const { id } = await params;
+
+  // 대상 관리자 존재 확인 — passwordHash select 안 함
+  const admin = await prisma.adminUser.findUnique({
+    where: { id },
+    select: { id: true, email: true },
+  });
+
+  if (!admin) {
+    notFound();
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
+      {/* 상단 네비게이션 */}
+      <div className="mb-6">
+        <Link
+          href="/admin/admins"
+          className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+        >
+          ← 관리자 목록
+        </Link>
+      </div>
+
+      <h1 className="text-2xl font-bold text-foreground mb-8">
+        비밀번호 변경: {admin.email}
+      </h1>
+
+      <PasswordChangeForm adminId={admin.id} />
+    </div>
+  );
+}

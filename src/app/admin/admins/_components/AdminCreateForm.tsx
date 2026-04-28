@@ -1,0 +1,133 @@
+"use client";
+// src/app/admin/admins/_components/AdminCreateForm.tsx
+// 관리자 계정 생성 폼 — 클라이언트 컴포넌트
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+export function AdminCreateForm() {
+  const router = useRouter();
+
+  // 폼 상태
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  // 에러 상태
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setFieldErrors({});
+    setFormError(null);
+    setSubmitting(true);
+
+    try {
+      const res = await fetch("/api/admins", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      if (res.ok || res.status === 201) {
+        router.push("/admin/admins");
+        router.refresh();
+        return;
+      }
+
+      if (res.status === 400) {
+        const json = await res.json();
+        setFieldErrors(json.error?.fields ?? {});
+        return;
+      }
+
+      if (res.status === 409) {
+        setFormError("이미 등록된 이메일입니다.");
+        return;
+      }
+
+      setFormError("저장에 실패했습니다. 잠시 후 다시 시도하세요.");
+    } catch {
+      setFormError("네트워크 오류가 발생했습니다. 잠시 후 다시 시도하세요.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-6 max-w-md">
+      {/* 폼 전체 에러 */}
+      {formError && (
+        <div
+          role="alert"
+          className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {formError}
+        </div>
+      )}
+
+      {/* 이메일 */}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="admin-email">이메일</Label>
+        <Input
+          id="admin-email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          required
+          autoComplete="email"
+          placeholder="admin@example.com"
+          aria-describedby={fieldErrors.email ? "admin-email-error" : undefined}
+        />
+        {fieldErrors.email?.[0] && (
+          <p id="admin-email-error" className="text-sm text-red-700">
+            {fieldErrors.email[0]}
+          </p>
+        )}
+      </div>
+
+      {/* 비밀번호 */}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="admin-password">비밀번호</Label>
+        <Input
+          id="admin-password"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          required
+          autoComplete="new-password"
+          placeholder="8자 이상"
+          aria-describedby={
+            fieldErrors.password ? "admin-password-error" : "admin-password-hint"
+          }
+        />
+        <p id="admin-password-hint" className="text-xs text-muted-foreground">
+          최소 8자 이상 입력하세요.
+        </p>
+        {fieldErrors.password?.[0] && (
+          <p id="admin-password-error" className="text-sm text-red-700">
+            {fieldErrors.password[0]}
+          </p>
+        )}
+      </div>
+
+      {/* 버튼 영역 */}
+      <div className="flex gap-3 pt-2">
+        <Button type="submit" disabled={submitting}>
+          {submitting ? "저장 중..." : "추가"}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => router.push("/admin/admins")}
+          disabled={submitting}
+        >
+          취소
+        </Button>
+      </div>
+    </form>
+  );
+}

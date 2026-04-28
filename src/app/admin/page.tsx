@@ -46,6 +46,21 @@ export default async function AdminPage() {
         </CardContent>
       </Card>
 
+      {/* 관리자 계정 관리 카드 */}
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="text-base">관리자 계정</CardTitle>
+          <CardDescription>
+            관리자 계정을 추가하거나 비밀번호를 변경합니다.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button asChild variant="outline">
+            <Link href="/admin/admins">관리자 목록 보기</Link>
+          </Button>
+        </CardContent>
+      </Card>
+
       {/* 로그인된 사용자 정보 카드 */}
       <Card className="mb-6">
         <CardHeader>
