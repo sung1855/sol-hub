@@ -16,6 +16,10 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const SOLUTIONS_WRITE_LIMIT = 60;
 const SOLUTIONS_WINDOW_MS = 60 * 60 * 1000;
 
+/** admins CRUD: 60회 / 1시간 (솔루션 write와 동일 수준) */
+const ADMINS_LIMIT = 60;
+const ADMINS_WINDOW_MS = 60 * 60 * 1000;
+
 /** uploads: 20회 / 1시간 */
 const UPLOADS_LIMIT = 20;
 const UPLOADS_WINDOW_MS = 60 * 60 * 1000;
@@ -123,7 +127,29 @@ export async function middleware(req: NextRequest) {
   }
 
   // ────────────────────────────────────────
-  // 5. /api/uploads/* — JWT 검증 + rate limit
+  // 5. /api/admins/* — JWT 검증 + role=admin 확인 + rate limit
+  //    GET도 인증 필요 — 관리자 목록은 비공개 (F4 정책)
+  // ────────────────────────────────────────
+  if (pathname.startsWith("/api/admins")) {
+    const token = await getToken({
+      req,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+    if (!token || token.role !== "admin") {
+      return unauthorized();
+    }
+
+    const key = `admins:${ip}`;
+    const result = checkRateLimit(key, ADMINS_LIMIT, ADMINS_WINDOW_MS);
+    if (!result.ok) {
+      return tooManyRequests(result.resetMs, pathname, ip);
+    }
+
+    return NextResponse.next();
+  }
+
+  // ────────────────────────────────────────
+  // 6. /api/uploads/* — JWT 검증 + rate limit
   // ────────────────────────────────────────
   if (pathname.startsWith("/api/uploads")) {
     const token = await getToken({
@@ -144,7 +170,7 @@ export async function middleware(req: NextRequest) {
   }
 
   // ────────────────────────────────────────
-  // 6. /admin/* (login 제외, 위에서 처리됨) — JWT 검증 + role 확인
+  // 7. /admin/* (login 제외, 위에서 처리됨) — JWT 검증 + role 확인
   //    실패 시 /admin/login?callbackUrl=<원래 경로> 리다이렉트 (302)
   //    (SECURITY_NOTES §2.2 — 403 대신 리다이렉트로 정보 노출 최소화)
   // ────────────────────────────────────────
@@ -173,6 +199,7 @@ export const config = {
     "/admin/:path*",
     "/api/solutions/:path*",
     "/api/uploads/:path*",
+    "/api/admins/:path*",
     "/api/auth/callback/credentials",
   ],
 };

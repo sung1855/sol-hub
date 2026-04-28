@@ -1,0 +1,116 @@
+// src/app/api/admins/route.ts
+// GET  /api/admins — 관리자 목록 (인증 필수, passwordHash 절대 노출 금지)
+// POST /api/admins — 관리자 생성 (인증 필수, bcrypt cost 12)
+import { NextRequest, NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
+import { prisma } from "@/lib/db";
+import { auth } from "@/lib/auth";
+import { adminCreateSchema } from "@/lib/validators/admin";
+
+// ──────────────────────────────────────────
+// GET /api/admins — 관리자 목록
+// ──────────────────────────────────────────
+export async function GET() {
+  // 세션 이중 가드 — 미들웨어 통과 후에도 재확인 (defense-in-depth)
+  const session = await auth();
+  if (!session?.user || (session.user as { role?: string }).role !== "admin") {
+    return NextResponse.json(
+      { error: { code: "unauthorized", message: "인증이 필요합니다." } },
+      { status: 401 }
+    );
+  }
+
+  try {
+    // passwordHash는 절대 select 안 함 (SECURITY_NOTES §7.2)
+    const admins = await prisma.adminUser.findMany({
+      select: { id: true, email: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return NextResponse.json({ data: admins }, { status: 200 });
+  } catch (err) {
+    console.error("[GET /api/admins] error:", err);
+    return NextResponse.json(
+      { error: { code: "internal_error", message: "서버 오류가 발생했습니다." } },
+      { status: 500 }
+    );
+  }
+}
+
+// ──────────────────────────────────────────
+// POST /api/admins — 관리자 생성
+// ──────────────────────────────────────────
+export async function POST(req: NextRequest) {
+  // 세션 이중 가드
+  const session = await auth();
+  if (!session?.user || (session.user as { role?: string }).role !== "admin") {
+    return NextResponse.json(
+      { error: { code: "unauthorized", message: "인증이 필요합니다." } },
+      { status: 401 }
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json(
+      { error: { code: "invalid_json", message: "잘못된 요청 형식입니다." } },
+      { status: 400 }
+    );
+  }
+
+  // Zod 입력 검증 — 최상단에서 parse (SECURITY_NOTES §9)
+  const parsed = adminCreateSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "validation_error",
+          message: "입력 값을 확인하세요.",
+          fields: parsed.error.flatten().fieldErrors,
+        },
+      },
+      { status: 400 }
+    );
+  }
+
+  const { email, password } = parsed.data;
+
+  // 비밀번호 bcrypt 해시 — cost 12 (SECURITY_NOTES §1.3)
+  // 비밀번호 평문/해시는 절대 로깅 금지
+  const passwordHash = await bcrypt.hash(password, 12);
+
+  try {
+    const created = await prisma.adminUser.create({
+      data: { email, passwordHash },
+      select: { id: true, email: true, createdAt: true },
+    });
+
+    // 감사 로그 — targetEmail은 마스킹 처리 (SECURITY_NOTES §7.3)
+    const maskedEmail = email.replace(/(.{2}).+(@.+)/, "$1***$2");
+    console.log(
+      `[audit] ${new Date().toISOString()} admin.create actorId=${session.user.id} targetEmail=${maskedEmail}`
+    );
+
+    return NextResponse.json({ data: created }, { status: 201 });
+  } catch (err: unknown) {
+    // Prisma unique 제약 위반 (이메일 중복) → 409
+    if (
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      (err as { code: string }).code === "P2002"
+    ) {
+      return NextResponse.json(
+        { error: { code: "email_conflict", message: "이미 등록된 이메일입니다." } },
+        { status: 409 }
+      );
+    }
+    console.error("[POST /api/admins]", err);
+    return NextResponse.json(
+      { error: { code: "internal_error", message: "서버 오류가 발생했습니다." } },
+      { status: 500 }
+    );
+  }
+}
