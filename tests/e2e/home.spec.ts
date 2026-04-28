@@ -57,3 +57,48 @@ test.describe("홈 페이지 스모크", () => {
     await expect(page.locator("h1")).toBeVisible();
   });
 });
+
+// 검색·태그 필터 E2E — Slice F1 회귀 방지
+test.describe("홈 페이지 — 검색 및 태그 필터", () => {
+  test("/?q=3D 로 진입 시 3D Planner 카드만 표시된다", async ({ page }) => {
+    // 검색어로 직접 URL 진입
+    await page.goto("/?q=3D");
+
+    // 3D Planner 는 노출돼야 한다
+    await expect(page.getByText("3D Planner")).toBeVisible();
+
+    // 나머지 두 솔루션은 화면에 없어야 한다
+    await expect(page.getByText("Kanban Lite")).not.toBeVisible();
+    await expect(page.getByText("Diagram Studio")).not.toBeVisible();
+  });
+
+  test("'react' 태그 칩 클릭 시 URL이 ?tags=react 로 바뀌고 Kanban Lite 가 보인다", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    // 'react' 태그 칩 클릭 — 태그 필터 추가 aria-label 사용
+    await page.getByRole("link", { name: "react 태그 필터 추가" }).click();
+
+    // URL에 tags=react 가 포함돼야 한다
+    await expect(page).toHaveURL(/tags=react/);
+
+    // react 태그를 가진 Kanban Lite 는 표시돼야 한다
+    await expect(page.getByText("Kanban Lite")).toBeVisible();
+
+    // react 태그가 없는 3D Planner 는 표시되지 않아야 한다
+    await expect(page.getByText("3D Planner")).not.toBeVisible();
+  });
+
+  test("/?q=zzzzznotexisting 진입 시 '검색 결과가 없습니다.' 메시지가 표시된다", async ({
+    page,
+  }) => {
+    // 존재하지 않는 검색어로 진입
+    await page.goto("/?q=zzzzznotexisting");
+
+    // 빈 결과 안내 메시지가 표시돼야 한다
+    await expect(
+      page.getByText("검색 결과가 없습니다.")
+    ).toBeVisible();
+  });
+});
