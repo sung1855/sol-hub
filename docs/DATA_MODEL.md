@@ -88,6 +88,19 @@ model AdminUser {
 - 프로덕션 배포 시 `prisma migrate deploy`.
 - 파괴적 변경(컬럼 drop 등)은 [shared/decisions.md](../shared/decisions.md) 에 ADR로 남기고 진행.
 
+### 1.3 `SolutionSlugAlias` (F3 추가)
+슬러그 변경 이력 테이블. 옛 URL 접근 시 새 슬러그로 308 리다이렉트에 사용.
+
+| 필드 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| id | String (cuid) | PK | |
+| oldSlug | String | unique, not null | 이전 슬러그 값 |
+| solutionId | String | FK → Solution.id, Cascade | 현재 솔루션 참조 |
+| createdAt | DateTime | default now() | |
+
+- `Solution`에 `aliases SolutionSlugAlias[]` 역참조 추가.
+- `onDelete: Cascade` — 솔루션 삭제 시 alias 자동 정리.
+
 ## 5. 추후 확장 후보
 - `Category` 엔티티 (현재는 `tags: string[]` 로 대체).
 - `SolutionAsset` (다중 스크린샷 지원).

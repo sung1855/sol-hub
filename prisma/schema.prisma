@@ -11,19 +11,32 @@ datasource db {
 }
 
 model Solution {
-  id           String   @id @default(cuid())
-  slug         String   @unique
+  id           String               @id @default(cuid())
+  slug         String               @unique
   title        String
   summary      String
   description  String?
   thumbnailUrl String?
   externalUrl  String
-  tags         String[] @default([])
-  published    Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  tags         String[]             @default([])
+  published    Boolean              @default(true)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  // 슬러그 변경 이력 — 옛 URL 리다이렉트에 사용
+  aliases      SolutionSlugAlias[]
 
   @@index([published, createdAt])
+}
+
+// 슬러그 변경 이력 테이블 — 옛 슬러그로 접근 시 새 슬러그로 308 리다이렉트
+model SolutionSlugAlias {
+  id         String   @id @default(cuid())
+  oldSlug    String   @unique
+  solution   Solution @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+  solutionId String
+  createdAt  DateTime @default(now())
+
+  @@index([solutionId])
 }
 
 model AdminUser {
