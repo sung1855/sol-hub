@@ -137,6 +137,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // alias 충돌 사전 가드 — 새 slug가 기존 alias로 등록된 경우 409 반환
+  const aliasHit = await prisma.solutionSlugAlias.findUnique({
+    where: { oldSlug: parsed.data.slug },
+  });
+  if (aliasHit) {
+    return NextResponse.json(
+      { error: { code: "slug_conflict", message: "이미 사용 중인 슬러그입니다." } },
+      { status: 409 }
+    );
+  }
+
   try {
     const created = await prisma.solution.create({ data: parsed.data });
     // 감사 로그 (SECURITY_NOTES §7.3) — 민감 정보 제외

@@ -92,8 +92,11 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod }: Props) 
       published,
     };
 
-    // 생성 모드일 때만 slug 포함
+    // create 모드: slug 필수 포함 / edit 모드: slug가 변경된 경우에만 포함
     if (mode === "create") {
+      payload.slug = slug;
+    } else if (mode === "edit" && slug !== (initial?.slug ?? "")) {
+      // 편집 모드에서 slug가 변경된 경우 서버에 전송
       payload.slug = slug;
     }
 
@@ -141,7 +144,7 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod }: Props) 
         </div>
       )}
 
-      {/* 슬러그 — 편집 모드에서는 readonly */}
+      {/* 슬러그 — 편집 모드에서도 변경 가능 (변경 시 이전 URL은 자동 리다이렉트) */}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="slug">슬러그</Label>
         <Input
@@ -149,14 +152,18 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod }: Props) 
           name="slug"
           value={slug}
           onChange={(e) => setSlug(e.target.value)}
-          disabled={mode === "edit"}
-          readOnly={mode === "edit"}
           placeholder="my-project-slug"
-          aria-describedby={fieldErrors.slug ? "slug-error" : undefined}
+          aria-describedby={
+            fieldErrors.slug
+              ? "slug-error"
+              : mode === "edit"
+              ? "slug-hint"
+              : undefined
+          }
         />
         {mode === "edit" && (
-          <p className="text-xs text-muted-foreground">
-            슬러그는 생성 후 변경할 수 없습니다.
+          <p id="slug-hint" className="text-xs text-slate-500">
+            슬러그를 변경하면 이전 URL은 자동으로 새 슬러그로 리다이렉트됩니다.
           </p>
         )}
         {fieldErrors.slug?.[0] && (

@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ChevronLeft, ExternalLink } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { Badge } from "@/components/ui/badge";
@@ -40,6 +40,15 @@ export default async function SolutionDetailPage({ params }: PageProps) {
   });
 
   if (!solution) {
+    // 직접 조회 실패 시 슬러그 alias 테이블에서 이전 슬러그 검색
+    const alias = await prisma.solutionSlugAlias.findUnique({
+      where: { oldSlug: slug },
+      include: { solution: true },
+    });
+    // alias가 존재하고 해당 솔루션이 공개 상태면 새 슬러그로 308 리다이렉트
+    if (alias && alias.solution.published) {
+      redirect(`/solutions/${alias.solution.slug}`);
+    }
     notFound();
   }
 

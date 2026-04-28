@@ -1,6 +1,6 @@
 // src/app/api/solutions/[slug]/route.ts
 // GET    /api/solutions/[slug] — 단일 솔루션 조회 (공개)
-// PATCH  /api/solutions/[slug] — 솔루션 수정 (관리자 전용)
+// PATCH  /api/solutions/[slug] — 솔루션 수정 (관리자 전용, 슬러그 변경 시 alias 기록)
 // DELETE /api/solutions/[slug] — 솔루션 삭제 (관리자 전용)
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
@@ -102,6 +102,10 @@ export async function PATCH(
     );
   }
 
+  // 슬러그 변경 여부 판단 (동일하면 alias 생성 불필요)
+  const newSlug = parsed.data.slug ?? slug;
+  const slugChanged = newSlug !== slug;
+
   // 썸네일 교체 시 정리할 옛 URL 추출
   // thumbnailUrl 필드가 명시적으로 포함됐고 옛 값과 다를 때만 정리
   const oldThumbnailUrl: string | null = existing.thumbnailUrl;
@@ -112,15 +116,38 @@ export async function PATCH(
     oldThumbnailUrl !== null;
 
   try {
-    const updated = await prisma.solution.update({
-      where: { slug },
-      data: parsed.data,
+    // 슬러그 변경 시 트랜잭션으로 update + alias upsert + 새 slug 충돌 alias 정리 처리
+    const updated = await prisma.$transaction(async (tx) => {
+      const u = await tx.solution.update({
+        where: { slug },
+        data: parsed.data,
+      });
+
+      if (slugChanged) {
+        // 옛 슬러그 → 새 솔루션 alias 등록 (이미 있으면 solutionId 갱신)
+        await tx.solutionSlugAlias.upsert({
+          where: { oldSlug: slug },
+          update: { solutionId: u.id },
+          create: { oldSlug: slug, solutionId: u.id },
+        });
+        // 새 슬러그가 우연히 기존 alias로 남아있다면 정리 (순환 방지)
+        await tx.solutionSlugAlias.deleteMany({ where: { oldSlug: newSlug } });
+      }
+
+      return u;
     });
-    // 감사 로그 (SECURITY_NOTES §7.3) — 변경된 필드명만 기록
+
+    // 감사 로그 (SECURITY_NOTES §7.3) — 변경된 필드명만 기록, 슬러그 변경 사실 명시
     const changedFields = Object.keys(parsed.data).join(",");
-    console.log(
-      `[audit] ${new Date().toISOString()} solution.update adminId=${session.user.id} slug=${slug} fields=${changedFields}`
-    );
+    if (slugChanged) {
+      console.log(
+        `[audit] ${new Date().toISOString()} solution.update adminId=${session.user.id} oldSlug=${slug} newSlug=${newSlug} fields=${changedFields}`
+      );
+    } else {
+      console.log(
+        `[audit] ${new Date().toISOString()} solution.update adminId=${session.user.id} slug=${slug} fields=${changedFields}`
+      );
+    }
 
     // DB 업데이트 성공 후 옛 썸네일 파일 정리 (실패해도 응답 영향 없음)
     if (shouldCleanup) {
