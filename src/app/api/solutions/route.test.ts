@@ -9,6 +9,9 @@ vi.mock("@/lib/db", () => ({
       create: vi.fn(),
       count: vi.fn(),
     },
+    solutionSlugAlias: {
+      findUnique: vi.fn(),
+    },
     $transaction: vi.fn(),
   },
 }));
@@ -29,6 +32,7 @@ const mockFindMany = prisma.solution.findMany as ReturnType<typeof vi.fn>;
 const mockCount = prisma.solution.count as ReturnType<typeof vi.fn>;
 const mockTransaction = prisma.$transaction as ReturnType<typeof vi.fn>;
 const mockCreate = prisma.solution.create as ReturnType<typeof vi.fn>;
+const mockAliasFindUnique = prisma.solutionSlugAlias.findUnique as ReturnType<typeof vi.fn>;
 const mockAuth = auth as ReturnType<typeof vi.fn>;
 
 // $transaction이 배열 인자를 받아 각 Promise를 실행하는 기본 구현
@@ -190,6 +194,8 @@ function mockAdminSession() {
 describe("POST /api/solutions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // alias 충돌 없는 상태가 기본 — 각 케이스에서 필요 시 재설정
+    mockAliasFindUnique.mockResolvedValue(null);
   });
 
   it("auth() 가 null 이면 401 과 error.code='unauthorized' 를 반환한다", async () => {
@@ -329,5 +335,30 @@ describe("POST /api/solutions", () => {
 
     const body = await res.json();
     expect(body.error.code).toBe("internal_error");
+  });
+
+  it("slug 가 이미 alias 로 존재하면 409 와 error.code='slug_conflict' 를 반환한다", async () => {
+    mockAdminSession();
+    // 해당 slug 가 alias 테이블에 이미 존재 (이전 슬러그)
+    mockAliasFindUnique.mockResolvedValue({
+      id: "alias-1",
+      oldSlug: "test-solution",
+      solutionId: "sol-99",
+      createdAt: new Date(),
+    });
+
+    const req = new NextRequest("http://test/api/solutions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(makeValidPayload({ slug: "test-solution" })),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(409);
+
+    const body = await res.json();
+    expect(body.error.code).toBe("slug_conflict");
+    // alias 충돌이므로 prisma.create 는 호출되지 않아야 함
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 });

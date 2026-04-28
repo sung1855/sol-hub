@@ -10,6 +10,24 @@ vi.mock("@/lib/db", () => ({
       update: vi.fn(),
       delete: vi.fn(),
     },
+    solutionSlugAlias: {
+      upsert: vi.fn(),
+      deleteMany: vi.fn(),
+      findUnique: vi.fn(),
+    },
+    // $transaction: 함수형 콜백 방식 처리 (slug alias 트랜잭션용)
+    $transaction: vi.fn((cb: unknown) => {
+      if (typeof cb === "function") {
+        // 콜백 방식 — tx mock 전달
+        const txMock = {
+          solution: { update: vi.fn() },
+          solutionSlugAlias: { upsert: vi.fn(), deleteMany: vi.fn() },
+        };
+        return cb(txMock);
+      }
+      // 배열 방식 (기존 코드 호환)
+      return Promise.all(cb as Promise<unknown>[]);
+    }),
   },
 }));
 
@@ -32,8 +50,10 @@ import { deleteUploadFile } from "@/lib/uploadCleanup";
 // mock 함수 타입 단언
 const mockFindFirst = prisma.solution.findFirst as ReturnType<typeof vi.fn>;
 const mockFindUnique = prisma.solution.findUnique as ReturnType<typeof vi.fn>;
-const mockUpdate = prisma.solution.update as ReturnType<typeof vi.fn>;
+// mockUpdate는 직접 사용하지 않고 setupTransactionMock 내부에서 tx mock으로 처리
+// (미사용 경고 방지를 위해 선언 제거 — $transaction mock이 tx.solution.update를 대체)
 const mockDelete = prisma.solution.delete as ReturnType<typeof vi.fn>;
+const mockTransaction = prisma.$transaction as ReturnType<typeof vi.fn>;
 const mockAuth = auth as ReturnType<typeof vi.fn>;
 const mockDeleteUploadFile = deleteUploadFile as ReturnType<typeof vi.fn>;
 
@@ -41,6 +61,22 @@ const mockDeleteUploadFile = deleteUploadFile as ReturnType<typeof vi.fn>;
 function mockAdminSession() {
   mockAuth.mockResolvedValue({
     user: { id: "admin-id-1", email: "admin@example.com", role: "admin" },
+  });
+}
+
+// $transaction 콜백 방식 mock 헬퍼 — 지정된 반환값으로 tx.solution.update를 mock
+function setupTransactionMock(updatedValue: unknown) {
+  mockTransaction.mockImplementation((cb: unknown) => {
+    if (typeof cb === "function") {
+      const txUpsert = vi.fn().mockResolvedValue(undefined);
+      const txDeleteMany = vi.fn().mockResolvedValue(undefined);
+      const txUpdate = vi.fn().mockResolvedValue(updatedValue);
+      return cb({
+        solution: { update: txUpdate },
+        solutionSlugAlias: { upsert: txUpsert, deleteMany: txDeleteMany },
+      });
+    }
+    return Promise.all(cb as Promise<unknown>[]);
   });
 }
 
@@ -194,7 +230,8 @@ describe("PATCH /api/solutions/[slug]", () => {
     mockFindUnique.mockResolvedValue(existingSolution);
 
     const updatedSolution = { ...existingSolution, title: "Kanban Lite Pro" };
-    mockUpdate.mockResolvedValue(updatedSolution);
+    // $transaction 콜백 방식 mock 설정
+    setupTransactionMock(updatedSolution);
 
     const req = new NextRequest("http://test/api/solutions/kanban-lite", {
       method: "PATCH",
@@ -218,7 +255,17 @@ describe("PATCH /api/solutions/[slug]", () => {
     const p2002 = Object.assign(new Error("Unique constraint violation"), {
       code: "P2002",
     });
-    mockUpdate.mockRejectedValue(p2002);
+    // $transaction 콜백이 P2002 에러 throw하도록 설정
+    mockTransaction.mockImplementation((cb: unknown) => {
+      if (typeof cb === "function") {
+        const txUpdate = vi.fn().mockRejectedValue(p2002);
+        return cb({
+          solution: { update: txUpdate },
+          solutionSlugAlias: { upsert: vi.fn(), deleteMany: vi.fn() },
+        });
+      }
+      return Promise.reject(p2002);
+    });
 
     const req = new NextRequest("http://test/api/solutions/kanban-lite", {
       method: "PATCH",
@@ -262,7 +309,7 @@ describe("PATCH /api/solutions/[slug]", () => {
 
     const newThumb = `/uploads/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.webp`;
     const updatedSolution = { ...existingSolutionWithThumb, thumbnailUrl: newThumb };
-    mockUpdate.mockResolvedValue(updatedSolution);
+    setupTransactionMock(updatedSolution);
 
     const req = new NextRequest("http://test/api/solutions/kanban-lite", {
       method: "PATCH",
@@ -286,7 +333,7 @@ describe("PATCH /api/solutions/[slug]", () => {
     mockFindUnique.mockResolvedValue(existingSolutionWithThumb);
 
     const updatedSolution = { ...existingSolutionWithThumb, thumbnailUrl: null };
-    mockUpdate.mockResolvedValue(updatedSolution);
+    setupTransactionMock(updatedSolution);
 
     const req = new NextRequest("http://test/api/solutions/kanban-lite", {
       method: "PATCH",
@@ -310,7 +357,7 @@ describe("PATCH /api/solutions/[slug]", () => {
     mockFindUnique.mockResolvedValue(existingSolutionWithThumb);
 
     const updatedSolution = { ...existingSolutionWithThumb };
-    mockUpdate.mockResolvedValue(updatedSolution);
+    setupTransactionMock(updatedSolution);
 
     const req = new NextRequest("http://test/api/solutions/kanban-lite", {
       method: "PATCH",
@@ -334,7 +381,7 @@ describe("PATCH /api/solutions/[slug]", () => {
     mockFindUnique.mockResolvedValue(existingSolutionWithThumb);
 
     const updatedSolution = { ...existingSolutionWithThumb, title: "Updated Title" };
-    mockUpdate.mockResolvedValue(updatedSolution);
+    setupTransactionMock(updatedSolution);
 
     const req = new NextRequest("http://test/api/solutions/kanban-lite", {
       method: "PATCH",
@@ -349,6 +396,89 @@ describe("PATCH /api/solutions/[slug]", () => {
 
     expect(res.status).toBe(200);
     expect(mockDeleteUploadFile).not.toHaveBeenCalled();
+  });
+
+  // ── slug 변경 관련 신규 케이스 ──────────────────────────────────
+
+  it("slug 가 변경되면 $transaction 내에서 alias upsert 와 deleteMany 가 호출된다", async () => {
+    mockAdminSession();
+    mockFindUnique.mockResolvedValue(existingSolution);
+
+    // 트랜잭션 내부 호출을 검증하기 위해 spy를 직접 캡처
+    let capturedUpsert: ReturnType<typeof vi.fn> | null = null;
+    let capturedDeleteMany: ReturnType<typeof vi.fn> | null = null;
+
+    mockTransaction.mockImplementation((cb: unknown) => {
+      if (typeof cb === "function") {
+        const txUpsert = vi.fn().mockResolvedValue(undefined);
+        const txDeleteMany = vi.fn().mockResolvedValue(undefined);
+        capturedUpsert = txUpsert;
+        capturedDeleteMany = txDeleteMany;
+        return cb({
+          solution: {
+            update: vi.fn().mockResolvedValue({ ...existingSolution, slug: "kanban-lite-v2" }),
+          },
+          solutionSlugAlias: { upsert: txUpsert, deleteMany: txDeleteMany },
+        });
+      }
+      return Promise.all(cb as Promise<unknown>[]);
+    });
+
+    const req = new NextRequest("http://test/api/solutions/kanban-lite", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slug: "kanban-lite-v2" }),
+    });
+
+    const res = await PATCH(req, {
+      params: Promise.resolve({ slug: "kanban-lite" }),
+    });
+
+    expect(res.status).toBe(200);
+    // alias upsert 호출: oldSlug = 변경 전 슬러그
+    expect(capturedUpsert).not.toBeNull();
+    expect(capturedUpsert!).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { oldSlug: "kanban-lite" } })
+    );
+    // 새 slug가 기존 alias로 남아있을 경우를 위한 deleteMany 호출
+    expect(capturedDeleteMany).not.toBeNull();
+    expect(capturedDeleteMany!).toHaveBeenCalledWith({ where: { oldSlug: "kanban-lite-v2" } });
+  });
+
+  it("slug 가 동일하면 $transaction 내에서 alias upsert 가 호출되지 않는다", async () => {
+    mockAdminSession();
+    mockFindUnique.mockResolvedValue(existingSolution);
+
+    let capturedUpsert: ReturnType<typeof vi.fn> | null = null;
+
+    mockTransaction.mockImplementation((cb: unknown) => {
+      if (typeof cb === "function") {
+        const txUpsert = vi.fn().mockResolvedValue(undefined);
+        capturedUpsert = txUpsert;
+        return cb({
+          solution: {
+            update: vi.fn().mockResolvedValue({ ...existingSolution, title: "변경된 제목" }),
+          },
+          solutionSlugAlias: { upsert: txUpsert, deleteMany: vi.fn() },
+        });
+      }
+      return Promise.all(cb as Promise<unknown>[]);
+    });
+
+    const req = new NextRequest("http://test/api/solutions/kanban-lite", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      // 동일한 slug 전달 (변경 없음)
+      body: JSON.stringify({ slug: "kanban-lite", title: "변경된 제목" }),
+    });
+
+    const res = await PATCH(req, {
+      params: Promise.resolve({ slug: "kanban-lite" }),
+    });
+
+    expect(res.status).toBe(200);
+    // slug 변경 없으므로 alias upsert 호출 0회
+    expect(capturedUpsert!).not.toHaveBeenCalled();
   });
 });
 
