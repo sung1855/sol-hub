@@ -7,9 +7,9 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { ThumbnailUploader } from "./ThumbnailUploader";
+import { MarkdownEditor } from "./MarkdownEditor";
 
 // ──────────────────────────────────────────
 // 타입 정의
@@ -214,18 +214,14 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod }: Props) 
         )}
       </div>
 
-      {/* 상세 설명 */}
+      {/* 상세 설명 — Markdown 편집기 (편집/미리보기 탭 + 이미지 삽입 도우미) */}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="description">상세 설명 (선택)</Label>
-        <Textarea
+        <MarkdownEditor
           id="description"
-          name="description"
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          rows={10}
-          maxLength={50000}
-          placeholder="Markdown 형식으로 작성할 수 있습니다."
-          aria-describedby={fieldErrors.description ? "description-error" : undefined}
+          onChange={setDescription}
+          errorMessages={fieldErrors.description}
         />
         {fieldErrors.description?.[0] && (
           <p id="description-error" className="text-sm text-red-700">

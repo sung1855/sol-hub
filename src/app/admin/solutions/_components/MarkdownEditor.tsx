@@ -1,0 +1,195 @@
+"use client";
+// src/app/admin/solutions/_components/MarkdownEditor.tsx
+// Markdown 편집기 — 편집/미리보기 탭 + 본문 이미지 삽입 도우미
+import { useRef, useState } from "react";
+import { Textarea } from "@/components/ui/textarea";
+import { MarkdownRenderer } from "@/components/MarkdownRenderer";
+
+// 클라이언트 측 파일 크기 상한 (2 MiB) — 서버도 검증하지만 UX 선검증
+const MAX_BYTES = 2 * 1024 * 1024;
+// 허용 MIME 타입
+const ALLOWED_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+
+interface Props {
+  value: string;
+  onChange: (next: string) => void;
+  // 폼 검증 에러 표시용
+  errorMessages?: string[];
+  id?: string;
+}
+
+export function MarkdownEditor({ value, onChange, id }: Props) {
+  // 편집/미리보기 모드 상태
+  const [mode, setMode] = useState<"edit" | "preview">("edit");
+  // 이미지 업로드 상태
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  // textarea DOM 참조 — 커서 위치 삽입에 사용
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // 파일 input DOM 참조
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 이미지 삽입 핸들러 — 파일 선택 → 업로드 → 커서 위치에 Markdown 토큰 삽입
+  async function handleImageInsert(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // 클라이언트 사전 검증 — 파일 크기 초과 시 즉시 차단
+    if (file.size > MAX_BYTES) {
+      setUploadError("파일 크기는 2MB 이하여야 합니다.");
+      e.target.value = "";
+      return;
+    }
+
+    // 클라이언트 사전 검증 — 허용 MIME 타입만 통과
+    if (!ALLOWED_TYPES.has(file.type)) {
+      setUploadError("PNG, JPEG, WebP 파일만 업로드할 수 있습니다.");
+      e.target.value = "";
+      return;
+    }
+
+    setUploadError(null);
+    setUploading(true);
+
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+
+      const res = await fetch("/api/uploads", { method: "POST", body: fd });
+
+      if (res.ok) {
+        const { data } = await res.json();
+        const url: string = data.url;
+        const token = `![](${url})`;
+
+        // 커서 위치에 Markdown 이미지 토큰 삽입
+        const ta = textareaRef.current;
+        const start = ta?.selectionStart ?? value.length;
+        const end = ta?.selectionEnd ?? value.length;
+        const next = value.slice(0, start) + token + value.slice(end);
+        onChange(next);
+
+        // 커서를 삽입된 토큰 끝으로 이동
+        requestAnimationFrame(() => {
+          ta?.focus();
+          ta?.setSelectionRange(start + token.length, start + token.length);
+        });
+      } else {
+        const json = await res.json().catch(() => ({}));
+        setUploadError(json.error?.message ?? "이미지 업로드에 실패했습니다.");
+      }
+    } catch {
+      setUploadError("업로드 중 오류가 발생했습니다.");
+    } finally {
+      setUploading(false);
+      // 같은 파일 재선택 가능하도록 input 초기화
+      e.target.value = "";
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {/* 탭 — 편집 / 미리보기 전환 */}
+      <div className="flex gap-1 border-b border-slate-200">
+        <button
+          type="button"
+          onClick={() => setMode("edit")}
+          className={`px-3 py-1.5 text-sm font-medium rounded-t-md transition-colors ${
+            mode === "edit"
+              ? "bg-white border border-b-white border-slate-200 -mb-px text-slate-900"
+              : "text-slate-500 hover:text-slate-700"
+          }`}
+          aria-pressed={mode === "edit"}
+        >
+          편집
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode("preview")}
+          className={`px-3 py-1.5 text-sm font-medium rounded-t-md transition-colors ${
+            mode === "preview"
+              ? "bg-white border border-b-white border-slate-200 -mb-px text-slate-900"
+              : "text-slate-500 hover:text-slate-700"
+          }`}
+          aria-pressed={mode === "preview"}
+        >
+          미리보기
+        </button>
+      </div>
+
+      {/* 툴바 — 이미지 삽입 도우미 (편집 모드에서만 표시) */}
+      {mode === "edit" && (
+        <div className="flex items-center gap-3">
+          {/* 숨겨진 파일 input — 버튼 클릭으로 트리거 */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            className="sr-only"
+            onChange={handleImageInsert}
+            disabled={uploading}
+            aria-label="본문 이미지 파일 선택"
+          />
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {/* 이미지 아이콘 (SVG inline) */}
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <polyline points="21 15 16 10 5 21" />
+            </svg>
+            {uploading ? "업로드 중..." : "이미지 삽입"}
+          </button>
+
+          {/* 업로드 에러 표시 */}
+          {uploadError && (
+            <p className="text-xs text-red-700" role="alert">
+              {uploadError}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* 편집 영역 / 미리보기 영역 */}
+      {mode === "edit" ? (
+        <Textarea
+          ref={textareaRef}
+          id={id}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          rows={10}
+          maxLength={50000}
+          placeholder="Markdown 형식으로 작성할 수 있습니다."
+          className="font-mono resize-y"
+        />
+      ) : (
+        <div className="p-4 border border-slate-200 rounded-lg bg-white min-h-[200px]">
+          {value.trim() ? (
+            <MarkdownRenderer source={value} />
+          ) : (
+            // 내용 없을 때 안내 문구
+            <p className="text-sm text-slate-400">
+              미리보기할 내용이 없습니다. 편집 탭에서 Markdown을 입력하세요.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
