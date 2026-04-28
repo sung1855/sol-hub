@@ -1,8 +1,11 @@
 // src/app/admin/solutions/page.tsx
 // 솔루션 관리 목록 페이지 — 서버 컴포넌트, Prisma 직접 조회
+// 검색(q), 태그 필터(tags), 페이지네이션(page) URL 파라미터 지원
 import Link from "next/link";
 import Image from "next/image";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { parseListQuery, PAGE_SIZE } from "@/lib/listQuery";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -13,126 +16,222 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { SearchBar } from "@/components/SearchBar";
+import { TagFilter } from "@/components/TagFilter";
+import { Pagination } from "@/components/Pagination";
 import { DeleteSolutionButton } from "./_components/DeleteSolutionButton";
 
 // 항상 최신 목록을 서버에서 가져오도록 캐시 비활성화
 export const dynamic = "force-dynamic";
+
+// Next.js 16: searchParams는 Promise
+interface PageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
 
 // 날짜를 YYYY-MM-DD 형식으로 변환하는 헬퍼
 function formatDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-export default async function AdminSolutionsPage() {
-  // 관리자는 published 필터 없이 전체 조회
-  const solutions = await prisma.solution.findMany({
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      slug: true,
-      title: true,
-      thumbnailUrl: true,
-      published: true,
-      createdAt: true,
-    },
+export default async function AdminSolutionsPage({ searchParams }: PageProps) {
+  // searchParams await (Next.js 16 async 패턴)
+  const rawParams = await searchParams;
+  const { q, tags, page } = parseListQuery(rawParams);
+
+  // 어드민: published 필터 없이 전체 조회
+  const where: Prisma.SolutionWhereInput = {
+    AND: [
+      // 검색어: title 또는 summary에 ILIKE 매칭
+      ...(q
+        ? [
+            {
+              OR: [
+                { title: { contains: q, mode: "insensitive" as const } },
+                { summary: { contains: q, mode: "insensitive" as const } },
+              ],
+            },
+          ]
+        : []),
+      // 태그 필터: 모든 선택 태그를 포함하는 항목만
+      ...(tags.length > 0 ? [{ tags: { hasEvery: tags } }] : []),
+    ],
+  };
+
+  // 목록 + 전체 건수 트랜잭션으로 동시 조회
+  const [solutions, total] = await prisma.$transaction([
+    prisma.solution.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        thumbnailUrl: true,
+        published: true,
+        createdAt: true,
+      },
+    }),
+    prisma.solution.count({ where }),
+  ]);
+
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  // TagFilter용: 모든 솔루션(published 필터 없음)의 태그 합집합 집계
+  const tagAgg = await prisma.solution.findMany({
+    select: { tags: true },
   });
+  const allTags = Array.from(new Set(tagAgg.flatMap((s) => s.tags))).sort();
+
+  // Pagination에 전달할 query 파라미터 (q, tags 보존)
+  const paginationQuery: Record<string, string> = {};
+  if (q) paginationQuery.q = q;
+  if (tags.length > 0) paginationQuery.tags = tags.join(",");
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
       {/* 헤더 영역 */}
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-foreground">솔루션 관리</h1>
         <Button asChild>
           <Link href="/admin/solutions/new">새 솔루션</Link>
         </Button>
       </div>
 
+      {/* 검색바 */}
+      <div className="mb-4">
+        <SearchBar
+          initialQ={q}
+          action="/admin/solutions"
+          initialTags={tags.join(",")}
+        />
+      </div>
+
+      {/* 태그 필터 */}
+      {allTags.length > 0 && (
+        <div className="mb-6">
+          <TagFilter
+            allTags={allTags}
+            selectedTags={tags}
+            baseUrl="/admin/solutions"
+            q={q}
+          />
+        </div>
+      )}
+
       {solutions.length === 0 ? (
         // 빈 상태
         <div className="flex flex-col items-center gap-4 py-24 text-center">
-          <p className="text-muted-foreground">등록된 솔루션이 없습니다.</p>
-          <Button asChild>
-            <Link href="/admin/solutions/new">첫 솔루션 추가</Link>
-          </Button>
+          <p className="text-muted-foreground">
+            {q || tags.length > 0
+              ? "검색 결과가 없습니다."
+              : "등록된 솔루션이 없습니다."}
+          </p>
+          {q || tags.length > 0 ? (
+            <Link
+              href="/admin/solutions"
+              className="text-sm text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 rounded"
+            >
+              필터 초기화
+            </Link>
+          ) : (
+            <Button asChild>
+              <Link href="/admin/solutions/new">첫 솔루션 추가</Link>
+            </Button>
+          )}
         </div>
       ) : (
-        // 솔루션 목록 테이블
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-[60px]">썸네일</TableHead>
-              <TableHead>제목</TableHead>
-              <TableHead>슬러그</TableHead>
-              <TableHead className="w-[80px]">공개</TableHead>
-              <TableHead className="w-[120px]">생성일</TableHead>
-              <TableHead className="w-[160px] text-right">액션</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {solutions.map((solution) => (
-              <TableRow key={solution.id}>
-                {/* 썸네일 미리보기 */}
-                <TableCell>
-                  {solution.thumbnailUrl ? (
-                    <div className="relative w-10 h-10 rounded overflow-hidden border border-border bg-muted">
-                      <Image
-                        src={solution.thumbnailUrl}
-                        alt={`${solution.title} 썸네일`}
-                        fill
-                        className="object-cover"
-                        sizes="40px"
+        <>
+          {/* 솔루션 목록 테이블 */}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-[60px]">썸네일</TableHead>
+                <TableHead>제목</TableHead>
+                <TableHead>슬러그</TableHead>
+                <TableHead className="w-[80px]">공개</TableHead>
+                <TableHead className="w-[120px]">생성일</TableHead>
+                <TableHead className="w-[160px] text-right">액션</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {solutions.map((solution) => (
+                <TableRow key={solution.id}>
+                  {/* 썸네일 미리보기 */}
+                  <TableCell>
+                    {solution.thumbnailUrl ? (
+                      <div className="relative w-10 h-10 rounded overflow-hidden border border-border bg-muted">
+                        <Image
+                          src={solution.thumbnailUrl}
+                          alt={`${solution.title} 썸네일`}
+                          fill
+                          className="object-cover"
+                          sizes="40px"
+                        />
+                      </div>
+                    ) : (
+                      <div
+                        className="w-10 h-10 rounded border border-border bg-muted flex items-center justify-center"
+                        aria-label="썸네일 없음"
+                      >
+                        <span className="text-xs text-muted-foreground">—</span>
+                      </div>
+                    )}
+                  </TableCell>
+
+                  {/* 제목 */}
+                  <TableCell className="font-medium text-foreground max-w-[200px] truncate">
+                    {solution.title}
+                  </TableCell>
+
+                  {/* 슬러그 */}
+                  <TableCell className="text-muted-foreground font-mono text-xs">
+                    {solution.slug}
+                  </TableCell>
+
+                  {/* 공개 여부 배지 */}
+                  <TableCell>
+                    <Badge variant={solution.published ? "default" : "secondary"}>
+                      {solution.published ? "Yes" : "No"}
+                    </Badge>
+                  </TableCell>
+
+                  {/* 생성일 */}
+                  <TableCell className="text-muted-foreground text-xs">
+                    {formatDate(solution.createdAt)}
+                  </TableCell>
+
+                  {/* 편집/삭제 액션 */}
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      <Button variant="outline" size="sm" asChild>
+                        <Link href={`/admin/solutions/${solution.slug}/edit`}>
+                          편집
+                        </Link>
+                      </Button>
+                      <DeleteSolutionButton
+                        slug={solution.slug}
+                        title={solution.title}
                       />
                     </div>
-                  ) : (
-                    <div
-                      className="w-10 h-10 rounded border border-border bg-muted flex items-center justify-center"
-                      aria-label="썸네일 없음"
-                    >
-                      <span className="text-xs text-muted-foreground">—</span>
-                    </div>
-                  )}
-                </TableCell>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
 
-                {/* 제목 */}
-                <TableCell className="font-medium text-foreground max-w-[200px] truncate">
-                  {solution.title}
-                </TableCell>
-
-                {/* 슬러그 */}
-                <TableCell className="text-muted-foreground font-mono text-xs">
-                  {solution.slug}
-                </TableCell>
-
-                {/* 공개 여부 배지 */}
-                <TableCell>
-                  <Badge variant={solution.published ? "default" : "secondary"}>
-                    {solution.published ? "Yes" : "No"}
-                  </Badge>
-                </TableCell>
-
-                {/* 생성일 */}
-                <TableCell className="text-muted-foreground text-xs">
-                  {formatDate(solution.createdAt)}
-                </TableCell>
-
-                {/* 편집/삭제 액션 */}
-                <TableCell className="text-right">
-                  <div className="flex items-center justify-end gap-2">
-                    <Button variant="outline" size="sm" asChild>
-                      <Link href={`/admin/solutions/${solution.slug}/edit`}>
-                        편집
-                      </Link>
-                    </Button>
-                    <DeleteSolutionButton
-                      slug={solution.slug}
-                      title={solution.title}
-                    />
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+          {/* 페이지네이션 */}
+          <div className="mt-6">
+            <Pagination
+              page={page}
+              pageCount={pageCount}
+              baseUrl="/admin/solutions"
+              query={paginationQuery}
+            />
+          </div>
+        </>
       )}
     </div>
   );
