@@ -1,9 +1,9 @@
 // 솔루션 카드 컴포넌트 — DESIGN_SYSTEM §6 스펙 준수
 import Image from "next/image";
 import Link from "next/link";
-import { LayoutGrid } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { colorFor, initialsFrom } from "@/lib/cardPlaceholder";
 
 // 카드에 필요한 최소 필드만 받음
 export interface SolutionCardProps {
@@ -56,13 +56,16 @@ export function SolutionCard({ solution }: SolutionCardProps) {
               )}
             />
           ) : (
-            // 썸네일 없음 — 플레이스홀더
-            <div className="w-full h-full flex items-center justify-center bg-slate-100">
-              <LayoutGrid
-                size={40}
-                className="text-slate-300"
-                aria-hidden="true"
-              />
+            // 썸네일 없음 — slug 해시 그라디언트 + 이니셜 placeholder
+            <div
+              className={cn(
+                "w-full h-full flex items-center justify-center",
+                "bg-gradient-to-br text-white font-bold text-3xl",
+                colorFor(slug)
+              )}
+              aria-hidden="true"
+            >
+              {initialsFrom(title)}
             </div>
           )}
         </div>

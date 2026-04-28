@@ -14,6 +14,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ko">
+      {/* Pretendard Variable CDN — DESIGN_SYSTEM §3.1 (next/font/local 대신 CDN으로 빠른 적용) */}
+      <head>
+        <link
+          rel="stylesheet"
+          href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+        />
+      </head>
       <body className="font-sans bg-background text-foreground min-h-screen flex flex-col">
         {/* 스킵 링크 — DESIGN_SYSTEM §7.2 A11y */}
         <a

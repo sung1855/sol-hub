@@ -58,8 +58,8 @@
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
 
-  /* 폰트 — Pretendard는 M2 예정, v1은 system-ui 폴백 */
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* 폰트 — Pretendard Variable CDN 우선, system-ui 폴백 (DESIGN_SYSTEM §3.1) */
+  --font-sans: 'Pretendard Variable', Pretendard, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 
   /* border-radius 토큰 */
   --radius-sm: calc(var(--radius) - 4px);

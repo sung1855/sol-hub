@@ -101,8 +101,9 @@ export function MarkdownRenderer({ source, className }: Props) {
               // 허용되지 않는 출처 — 렌더 생략
               return null;
             }
-            // M1은 일반 <img> 사용 — next/image 전환은 도메인 정책 ADR 후 (ADR-0010 §링크·이미지 보안)
+            // Markdown 컨텐츠는 width/height 메타 없음 — next/image LCP 최적화 효과 미미
             return (
+              // eslint-disable-next-line @next/next/no-img-element
               <img
                 {...rest}
                 src={src}
