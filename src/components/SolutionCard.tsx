@@ -24,13 +24,15 @@ export function SolutionCard({ solution }: SolutionCardProps) {
   const visibleTags = tags.slice(0, MAX_VISIBLE_TAGS);
 
   return (
-    <article>
+    // h-full로 grid 셀 전체 높이 차지 — 모든 카드 균일 높이
+    <article className="h-full">
       <Link
         href={`/solutions/${slug}`}
         aria-label={`${title} 상세 보기`}
         className={cn(
           // 기본 카드 스타일 — DESIGN_SYSTEM §6.2 default 상태
-          "group block rounded-lg overflow-hidden",
+          // h-full + flex 컬럼으로 콘텐츠 영역이 남는 공간을 차지
+          "group flex h-full flex-col rounded-lg overflow-hidden",
           // 다크 변형 — DESIGN_SYSTEM §6.4
           "bg-white dark:bg-slate-800",
           "border border-slate-200 dark:border-slate-700 shadow-sm",
@@ -45,8 +47,8 @@ export function SolutionCard({ solution }: SolutionCardProps) {
           "dark:focus-visible:ring-offset-slate-900"
         )}
       >
-        {/* 썸네일 영역 — 16:9 비율 / 다크 배경 변형 */}
-        <div className="aspect-video overflow-hidden bg-slate-100 dark:bg-slate-700">
+        {/* 썸네일 영역 — 16:9 비율 / 다크 배경 변형 / 고정 높이 */}
+        <div className="aspect-video shrink-0 overflow-hidden bg-slate-100 dark:bg-slate-700">
           {thumbnailUrl ? (
             <Image
               src={thumbnailUrl}
@@ -75,8 +77,8 @@ export function SolutionCard({ solution }: SolutionCardProps) {
           )}
         </div>
 
-        {/* 콘텐츠 영역 */}
-        <div className="p-4 space-y-2">
+        {/* 콘텐츠 영역 — flex-1로 남는 높이 흡수, 태그를 하단 고정 */}
+        <div className="flex flex-1 flex-col p-4 space-y-2">
           {/* 카드 제목 — DESIGN_SYSTEM §3.2 xl / §6.4 다크 변형 */}
           <h3 className="text-xl font-semibold text-slate-900 dark:text-slate-50 line-clamp-2">
             {title}
@@ -87,9 +89,9 @@ export function SolutionCard({ solution }: SolutionCardProps) {
             {summary}
           </p>
 
-          {/* 태그 목록 */}
+          {/* 태그 목록 — mt-auto로 카드 하단에 정렬, 태그 줄바꿈 차이가 카드 높이에 영향 안 줌 */}
           {visibleTags.length > 0 && (
-            <div className="flex flex-wrap gap-2 pt-1">
+            <div className="mt-auto flex flex-wrap gap-2 pt-1">
               {visibleTags.map((tag) => (
                 <Badge
                   key={tag}
