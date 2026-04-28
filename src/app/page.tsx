@@ -82,8 +82,8 @@ export default async function Home({ searchParams }: PageProps) {
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
       {/* 히어로 섹션 */}
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-900">솔루션</h1>
-        <p className="mt-2 text-base text-slate-500">
+        <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-50">솔루션</h1>
+        <p className="mt-2 text-base text-slate-500 dark:text-slate-400">
           다양한 웹 프로젝트 솔루션을 한 자리에서 확인하세요.
         </p>
       </div>
@@ -109,13 +109,13 @@ export default async function Home({ searchParams }: PageProps) {
         </div>
       )}
 
-      {/* 빈 상태 */}
+      {/* 빈 상태 — DESIGN_SYSTEM §6.2 empty + §6.4 다크 변형 */}
       {items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 border border-dashed border-slate-300 rounded-lg bg-slate-50">
-          <Inbox size={48} className="text-slate-300 mb-4" aria-hidden="true" />
+        <div className="flex flex-col items-center justify-center py-16 border border-dashed border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-900">
+          <Inbox size={48} className="text-slate-300 dark:text-slate-600 mb-4" aria-hidden="true" />
           {hasFilter ? (
             <>
-              <p className="text-base text-slate-500">검색 결과가 없습니다.</p>
+              <p className="text-base text-slate-500 dark:text-slate-400">검색 결과가 없습니다.</p>
               <Link
                 href="/"
                 className="mt-3 text-sm text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 rounded"
@@ -125,8 +125,8 @@ export default async function Home({ searchParams }: PageProps) {
             </>
           ) : (
             <>
-              <p className="text-base text-slate-500">표시할 솔루션이 없습니다.</p>
-              <p className="mt-1 text-sm text-slate-400">
+              <p className="text-base text-slate-500 dark:text-slate-400">표시할 솔루션이 없습니다.</p>
+              <p className="mt-1 text-sm text-slate-400 dark:text-slate-500">
                 관리자 페이지에서 첫 솔루션을 추가해보세요.
               </p>
             </>

@@ -36,6 +36,39 @@
   --radius: 0.5rem;
 }
 
+/* 다크 모드 CSS 변수 — DESIGN_SYSTEM §1.2 Dark HSL 컬럼 (ADR-0013) */
+.dark {
+  --background: 222.2 84% 4.9%;
+  --foreground: 210 40% 98%;
+
+  --card: 222.2 47.4% 11.2%;
+  --card-foreground: 210 40% 98%;
+
+  --popover: 222.2 47.4% 11.2%;
+  --popover-foreground: 210 40% 98%;
+
+  --primary: 210 40% 98%;
+  --primary-foreground: 222.2 47.4% 11.2%;
+
+  --secondary: 217.2 32.6% 17.5%;
+  --secondary-foreground: 210 40% 98%;
+
+  --muted: 217.2 32.6% 17.5%;
+  --muted-foreground: 215 20.2% 65.1%;
+
+  /* accent·ring은 라이트·다크 동일 — 브랜드 일관성 (ADR-0013) */
+  --accent: 239 84% 67%;
+  --accent-foreground: 0 0% 100%;
+
+  --destructive: 0 62.8% 30.6%;
+  --destructive-foreground: 210 40% 98%;
+
+  --border: 217.2 32.6% 17.5%;
+  --input: 217.2 32.6% 17.5%;
+
+  --ring: 239 84% 67%;
+}
+
 @theme inline {
   /* shadcn 변수 → Tailwind 색상 토큰 연결 */
   --color-background: hsl(var(--background));

@@ -91,14 +91,15 @@ export function MarkdownEditor({ value, onChange, id }: Props) {
   return (
     <div className="flex flex-col gap-2">
       {/* 탭 — 편집 / 미리보기 전환 */}
-      <div className="flex gap-1 border-b border-slate-200">
+      {/* 탭 보더 — 다크 변형 */}
+      <div className="flex gap-1 border-b border-slate-200 dark:border-slate-700">
         <button
           type="button"
           onClick={() => setMode("edit")}
           className={`px-3 py-1.5 text-sm font-medium rounded-t-md transition-colors ${
             mode === "edit"
-              ? "bg-white border border-b-white border-slate-200 -mb-px text-slate-900"
-              : "text-slate-500 hover:text-slate-700"
+              ? "bg-white dark:bg-slate-900 border border-b-white dark:border-b-slate-900 border-slate-200 dark:border-slate-700 -mb-px text-slate-900 dark:text-slate-50"
+              : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
           }`}
           aria-pressed={mode === "edit"}
         >
@@ -109,8 +110,8 @@ export function MarkdownEditor({ value, onChange, id }: Props) {
           onClick={() => setMode("preview")}
           className={`px-3 py-1.5 text-sm font-medium rounded-t-md transition-colors ${
             mode === "preview"
-              ? "bg-white border border-b-white border-slate-200 -mb-px text-slate-900"
-              : "text-slate-500 hover:text-slate-700"
+              ? "bg-white dark:bg-slate-900 border border-b-white dark:border-b-slate-900 border-slate-200 dark:border-slate-700 -mb-px text-slate-900 dark:text-slate-50"
+              : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
           }`}
           aria-pressed={mode === "preview"}
         >
@@ -135,7 +136,7 @@ export function MarkdownEditor({ value, onChange, id }: Props) {
             type="button"
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {/* 이미지 아이콘 (SVG inline) */}
             <svg
@@ -179,12 +180,13 @@ export function MarkdownEditor({ value, onChange, id }: Props) {
           className="font-mono resize-y"
         />
       ) : (
-        <div className="p-4 border border-slate-200 rounded-lg bg-white min-h-[200px]">
+        // 미리보기 패널 — 다크 변형
+        <div className="p-4 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 min-h-[200px]">
           {value.trim() ? (
             <MarkdownRenderer source={value} />
           ) : (
             // 내용 없을 때 안내 문구
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-slate-400 dark:text-slate-500">
               미리보기할 내용이 없습니다. 편집 탭에서 Markdown을 입력하세요.
             </p>
           )}

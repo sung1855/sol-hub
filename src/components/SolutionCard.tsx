@@ -30,18 +30,23 @@ export function SolutionCard({ solution }: SolutionCardProps) {
         aria-label={`${title} 상세 보기`}
         className={cn(
           // 기본 카드 스타일 — DESIGN_SYSTEM §6.2 default 상태
-          "group block rounded-lg overflow-hidden bg-white",
-          "border border-slate-200 shadow-sm",
+          "group block rounded-lg overflow-hidden",
+          // 다크 변형 — DESIGN_SYSTEM §6.4
+          "bg-white dark:bg-slate-800",
+          "border border-slate-200 dark:border-slate-700 shadow-sm",
           "transition-all duration-200 ease-in-out",
-          // hover 상태 — DESIGN_SYSTEM §6.2
-          "hover:bg-slate-50 hover:border-slate-300 hover:shadow-md",
-          // focus-visible 포커스 링 — DESIGN_SYSTEM §5.3
+          // hover 상태 — DESIGN_SYSTEM §6.2 + §6.4 다크 변형
+          "hover:bg-slate-50 dark:hover:bg-slate-700",
+          "hover:border-slate-300 dark:hover:border-slate-600",
+          "hover:shadow-md",
+          // focus-visible 포커스 링 — DESIGN_SYSTEM §5.3, A11y #13
           "focus-visible:outline-none focus-visible:ring-2",
-          "focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
+          "focus-visible:ring-indigo-600 focus-visible:ring-offset-2",
+          "dark:focus-visible:ring-offset-slate-900"
         )}
       >
-        {/* 썸네일 영역 — 16:9 비율 */}
-        <div className="aspect-video overflow-hidden bg-slate-100">
+        {/* 썸네일 영역 — 16:9 비율 / 다크 배경 변형 */}
+        <div className="aspect-video overflow-hidden bg-slate-100 dark:bg-slate-700">
           {thumbnailUrl ? (
             <Image
               src={thumbnailUrl}
@@ -72,13 +77,13 @@ export function SolutionCard({ solution }: SolutionCardProps) {
 
         {/* 콘텐츠 영역 */}
         <div className="p-4 space-y-2">
-          {/* 카드 제목 — DESIGN_SYSTEM §3.2 xl */}
-          <h3 className="text-xl font-semibold text-slate-900 line-clamp-2">
+          {/* 카드 제목 — DESIGN_SYSTEM §3.2 xl / §6.4 다크 변형 */}
+          <h3 className="text-xl font-semibold text-slate-900 dark:text-slate-50 line-clamp-2">
             {title}
           </h3>
 
-          {/* 요약 — DESIGN_SYSTEM §3.3 카드 요약 */}
-          <p className="text-sm text-slate-500 line-clamp-3">
+          {/* 요약 — DESIGN_SYSTEM §3.3 카드 요약 / §6.4 다크 변형 */}
+          <p className="text-sm text-slate-500 dark:text-slate-400 line-clamp-3">
             {summary}
           </p>
 

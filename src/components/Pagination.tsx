@@ -74,7 +74,7 @@ export function Pagination({ page, pageCount, baseUrl, query }: PaginationProps)
         <span
           aria-disabled="true"
           aria-label="이전 페이지 (비활성)"
-          className="inline-flex items-center px-3 py-1.5 rounded-md text-sm text-slate-300 cursor-not-allowed select-none"
+          className="inline-flex items-center px-3 py-1.5 rounded-md text-sm text-slate-300 dark:text-slate-600 cursor-not-allowed select-none"
         >
           ← 이전
         </span>
@@ -82,7 +82,7 @@ export function Pagination({ page, pageCount, baseUrl, query }: PaginationProps)
         <Link
           href={buildPageUrl(baseUrl, query, page - 1)}
           aria-label="이전 페이지"
-          className="inline-flex items-center px-3 py-1.5 rounded-md text-sm text-slate-600 hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1"
+          className="inline-flex items-center px-3 py-1.5 rounded-md text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1"
         >
           ← 이전
         </Link>
@@ -94,7 +94,7 @@ export function Pagination({ page, pageCount, baseUrl, query }: PaginationProps)
           // 생략 표시
           <span
             key={`ellipsis-${idx}`}
-            className="inline-flex items-center px-2 py-1.5 text-sm text-slate-400 select-none"
+            className="inline-flex items-center px-2 py-1.5 text-sm text-slate-400 dark:text-slate-600 select-none"
             aria-hidden="true"
           >
             …
@@ -114,7 +114,7 @@ export function Pagination({ page, pageCount, baseUrl, query }: PaginationProps)
             key={num}
             href={buildPageUrl(baseUrl, query, num)}
             aria-label={`${num}페이지`}
-            className="inline-flex items-center justify-center w-9 h-8 rounded-md text-sm text-slate-600 hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1"
+            className="inline-flex items-center justify-center w-9 h-8 rounded-md text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1"
           >
             {num}
           </Link>
@@ -126,7 +126,7 @@ export function Pagination({ page, pageCount, baseUrl, query }: PaginationProps)
         <span
           aria-disabled="true"
           aria-label="다음 페이지 (비활성)"
-          className="inline-flex items-center px-3 py-1.5 rounded-md text-sm text-slate-300 cursor-not-allowed select-none"
+          className="inline-flex items-center px-3 py-1.5 rounded-md text-sm text-slate-300 dark:text-slate-600 cursor-not-allowed select-none"
         >
           다음 →
         </span>
@@ -134,7 +134,7 @@ export function Pagination({ page, pageCount, baseUrl, query }: PaginationProps)
         <Link
           href={buildPageUrl(baseUrl, query, page + 1)}
           aria-label="다음 페이지"
-          className="inline-flex items-center px-3 py-1.5 rounded-md text-sm text-slate-600 hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1"
+          className="inline-flex items-center px-3 py-1.5 rounded-md text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1"
         >
           다음 →
         </Link>

@@ -138,7 +138,7 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod }: Props) 
       {formError && (
         <div
           role="alert"
-          className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700"
+          className="rounded-md border border-red-300 dark:border-red-700 bg-red-50 dark:bg-red-950/30 px-4 py-3 text-sm text-red-700 dark:text-red-400"
         >
           {formError}
         </div>
@@ -162,7 +162,7 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod }: Props) 
           }
         />
         {mode === "edit" && (
-          <p id="slug-hint" className="text-xs text-slate-500">
+          <p id="slug-hint" className="text-xs text-slate-500 dark:text-slate-400">
             슬러그를 변경하면 이전 URL은 자동으로 새 슬러그로 리다이렉트됩니다.
           </p>
         )}

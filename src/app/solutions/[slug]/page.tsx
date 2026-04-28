@@ -73,7 +73,7 @@ export default async function SolutionDetailPage({ params }: PageProps) {
       {/* 목록으로 돌아가기 링크 */}
       <Link
         href="/"
-        className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-slate-900 transition-colors mb-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 rounded"
+        className="inline-flex items-center gap-1 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-50 transition-colors mb-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 rounded"
       >
         <ChevronLeft size={16} aria-hidden="true" />
         목록으로
@@ -81,7 +81,7 @@ export default async function SolutionDetailPage({ params }: PageProps) {
 
       {/* 썸네일 (있을 때만) */}
       {thumbnailUrl && (
-        <div className="aspect-video overflow-hidden rounded-lg mb-8 bg-slate-100">
+        <div className="aspect-video overflow-hidden rounded-lg mb-8 bg-slate-100 dark:bg-slate-800">
           <Image
             src={thumbnailUrl}
             alt={`${title} 썸네일`}
@@ -94,7 +94,7 @@ export default async function SolutionDetailPage({ params }: PageProps) {
       )}
 
       {/* 제목 */}
-      <h1 className="text-3xl font-bold text-slate-900 mb-4">{title}</h1>
+      <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-50 mb-4">{title}</h1>
 
       {/* 태그 배지 */}
       {tags.length > 0 && (
@@ -120,11 +120,11 @@ export default async function SolutionDetailPage({ params }: PageProps) {
           <ExternalLink size={14} aria-hidden="true" />
         </a>
         {/* A11y 안내 텍스트 */}
-        <span className="text-xs text-slate-500">새 탭에서 열림</span>
+        <span className="text-xs text-slate-500 dark:text-slate-400">새 탭에서 열림</span>
       </div>
 
       {/* 요약 */}
-      <p className="text-base text-slate-700 mb-6 leading-relaxed">{summary}</p>
+      <p className="text-base text-slate-700 dark:text-slate-300 mb-6 leading-relaxed">{summary}</p>
 
       {/* 설명 본문 — ADR-0010: react-markdown + rehype-sanitize 기반 Markdown 렌더 */}
       {description && <MarkdownRenderer source={description} />}

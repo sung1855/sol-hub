@@ -39,7 +39,7 @@ export function TagFilter({ allTags, selectedTags, baseUrl, q }: TagFilterProps)
       {hasSelection && (
         <Link
           href={buildUrl(baseUrl, q, [])}
-          className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium border border-slate-300 text-slate-500 hover:border-slate-400 hover:text-slate-700 transition-colors"
+          className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:border-slate-400 dark:hover:border-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
           aria-label="모든 태그 필터 초기화"
         >
           초기화
@@ -65,9 +65,11 @@ export function TagFilter({ allTags, selectedTags, baseUrl, q }: TagFilterProps)
             className={cn(
               "inline-flex items-center px-3 py-1 rounded-full text-xs font-medium transition-colors",
               // 선택 상태: indigo bg — DESIGN_SYSTEM primary 색상
+              // 선택 상태: indigo — 라이트·다크 동일 (ADR-0013 브랜드 일관성)
               isSelected
                 ? "bg-indigo-600 text-white border border-indigo-600 hover:bg-indigo-700"
-                : "bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200 hover:text-slate-800"
+                // 미선택 — 다크 변형 추가
+                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 hover:text-slate-800 dark:hover:text-slate-200"
             )}
           >
             {tag}
