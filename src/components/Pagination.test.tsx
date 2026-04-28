@@ -1,6 +1,6 @@
 // src/components/Pagination.test.tsx
 // Pagination 컴포넌트 단위 테스트 — 렌더 조건, 링크 URL, 상태 스타일 검증
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { Pagination } from "./Pagination";
 

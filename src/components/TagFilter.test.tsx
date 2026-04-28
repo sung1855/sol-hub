@@ -1,6 +1,6 @@
 // src/components/TagFilter.test.tsx
 // TagFilter 컴포넌트 단위 테스트 — 선택 스타일, 토글 URL, 초기화 링크 검증
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { TagFilter } from "./TagFilter";
 

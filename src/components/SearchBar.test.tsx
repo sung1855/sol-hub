@@ -1,7 +1,7 @@
 // src/components/SearchBar.test.tsx
 // SearchBar 컴포넌트 단위 테스트
 // 주의: SearchBar 는 서버 컴포넌트이나 Vitest+jsdom 환경에서 일반 함수처럼 렌더 가능
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { SearchBar } from "./SearchBar";
 
