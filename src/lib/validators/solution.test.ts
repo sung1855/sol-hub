@@ -1,9 +1,10 @@
 // src/lib/validators/solution.test.ts
-// solutionCreateSchema / solutionUpdateSchema 단위 테스트
+// solutionCreateSchema / solutionUpdateSchema / solutionListQuerySchema 단위 테스트
 import { describe, it, expect } from "vitest";
 import {
   solutionCreateSchema,
   solutionUpdateSchema,
+  solutionListQuerySchema,
 } from "./solution";
 
 // ──────────────────────────────────────────────────────────────
@@ -379,5 +380,82 @@ describe("solutionUpdateSchema", () => {
   it("summary 가 160자 초과하면 fail 이다", () => {
     const result = solutionUpdateSchema.safeParse({ summary: "가".repeat(161) });
     expect(result.success).toBe(false);
+  });
+});
+
+// ──────────────────────────────────────────────────────────────
+// solutionListQuerySchema — GET /api/solutions 쿼리 파라미터 검증
+// ──────────────────────────────────────────────────────────────
+describe("solutionListQuerySchema", () => {
+  it("빈 객체 전달 시 q=undefined, tags=[], page=1, pageSize=12 가 된다", () => {
+    const result = solutionListQuerySchema.safeParse({});
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.q).toBeUndefined();
+      expect(result.data.tags).toEqual([]);
+      expect(result.data.page).toBe(1);
+      expect(result.data.pageSize).toBe(12);
+    }
+  });
+
+  it("q 정상 값은 그대로 통과한다", () => {
+    const result = solutionListQuerySchema.safeParse({ q: "planner" });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.q).toBe("planner");
+    }
+  });
+
+  it("q 가 80자를 초과하면 fail 이다", () => {
+    const result = solutionListQuerySchema.safeParse({ q: "a".repeat(81) });
+    expect(result.success).toBe(false);
+  });
+
+  it("q 에 앞뒤 공백이 있으면 trim 된다", () => {
+    const result = solutionListQuerySchema.safeParse({ q: "  hello  " });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.q).toBe("hello");
+    }
+  });
+
+  it("tags='a, b , c, ' 전달 시 ['a','b','c'] 로 transform 된다", () => {
+    const result = solutionListQuerySchema.safeParse({ tags: "a, b , c, " });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.tags).toEqual(["a", "b", "c"]);
+    }
+  });
+
+  it("tags='' 전달 시 빈 배열이 된다", () => {
+    const result = solutionListQuerySchema.safeParse({ tags: "" });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.tags).toEqual([]);
+    }
+  });
+
+  it("page='0' 전달 시 1로 클램프된다", () => {
+    const result = solutionListQuerySchema.safeParse({ page: "0" });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.page).toBe(1);
+    }
+  });
+
+  it("pageSize='100' 전달 시 50으로 클램프된다", () => {
+    const result = solutionListQuerySchema.safeParse({ pageSize: "100" });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.pageSize).toBe(50);
+    }
+  });
+
+  it("pageSize='abc' 전달 시 12로 fallback 된다", () => {
+    const result = solutionListQuerySchema.safeParse({ pageSize: "abc" });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.pageSize).toBe(12);
+    }
   });
 });

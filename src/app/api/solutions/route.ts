@@ -1,24 +1,82 @@
 // src/app/api/solutions/route.ts
-// GET /api/solutions — published=true 솔루션 목록 (공개)
+// GET /api/solutions — published=true 솔루션 목록 (공개), 검색·태그 필터·페이지네이션 지원
 // POST /api/solutions — 솔루션 생성 (관리자 전용, JWT 필수)
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { solutionCreateSchema } from "@/lib/validators/solution";
+import { solutionCreateSchema, solutionListQuerySchema } from "@/lib/validators/solution";
 
-export async function GET(_req: NextRequest) {
+export async function GET(req: NextRequest) {
+  // URL 쿼리 파라미터 추출
+  const { searchParams } = new URL(req.url);
+
+  // 쿼리 파라미터 Zod 검증
+  const parsed = solutionListQuerySchema.safeParse({
+    q: searchParams.get("q") ?? undefined,
+    tags: searchParams.get("tags") ?? undefined,
+    page: searchParams.get("page") ?? undefined,
+    pageSize: searchParams.get("pageSize") ?? undefined,
+  });
+
+  if (!parsed.success) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "validation_error",
+          message: "쿼리 파라미터가 올바르지 않습니다.",
+          fields: parsed.error.flatten().fieldErrors,
+        },
+      },
+      { status: 400 }
+    );
+  }
+
+  const { q, tags, page, pageSize } = parsed.data;
+
+  // where 조건 구성 — published=true 기본, 검색어/태그 조건 추가
+  const where = {
+    published: true,
+    AND: [
+      // 검색어: title OR summary 대소문자 무시 부분일치
+      ...(q
+        ? [
+            {
+              OR: [
+                { title: { contains: q, mode: "insensitive" as const } },
+                { summary: { contains: q, mode: "insensitive" as const } },
+              ],
+            },
+          ]
+        : []),
+      // 태그 필터: 지정된 모든 태그를 포함하는 항목만 (hasEvery)
+      ...(tags.length > 0 ? [{ tags: { hasEvery: tags } }] : []),
+    ],
+  };
+
   try {
-    const items = await prisma.solution.findMany({
-      where: { published: true },
-      orderBy: { createdAt: "desc" },
-    });
+    // 목록 조회와 전체 개수를 트랜잭션으로 동시 실행
+    const [items, total] = await prisma.$transaction([
+      prisma.solution.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.solution.count({ where }),
+    ]);
 
     return NextResponse.json(
-      { items },
+      {
+        items,
+        page,
+        pageSize,
+        total,
+        pageCount: Math.max(1, Math.ceil(total / pageSize)),
+      },
       {
         status: 200,
         headers: {
-          // M1 단계: 캐싱 단순화 — 매 요청마다 DB에서 신선한 데이터 반환
+          // 매 요청마다 DB에서 신선한 데이터 반환
           "Cache-Control": "no-store",
         },
       }

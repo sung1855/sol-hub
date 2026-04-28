@@ -52,5 +52,40 @@ export const solutionCreateSchema = z.object({
 // PATCH에서 부분 수정 허용 — 모든 필드 optional
 export const solutionUpdateSchema = solutionCreateSchema.partial();
 
+// GET /api/solutions 쿼리 파라미터 검증
+export const solutionListQuerySchema = z.object({
+  // 검색어 (title + summary 대상, ILIKE)
+  q: z.string().trim().max(80).optional(),
+  // 태그 필터 — 콤마 구분 입력. 모두 포함하는 항목만.
+  // 빈 문자열은 무시.
+  tags: z
+    .string()
+    .max(400)
+    .optional()
+    .transform((v) =>
+      v
+        ? v
+            .split(",")
+            .map((t) => t.trim())
+            .filter(Boolean)
+        : []
+    ),
+  // 1-base 페이지 번호 (URL 직관)
+  page: z
+    .string()
+    .optional()
+    .transform((v) => (v ? Math.max(1, parseInt(v, 10) || 1) : 1)),
+  // 페이지 크기 — 카드 그리드(4열 × 3행)에 맞춰 12 기본
+  pageSize: z
+    .string()
+    .optional()
+    .transform((v) => {
+      const parsed = v ? parseInt(v, 10) : 12;
+      // 1~50 클램프
+      return Math.max(1, Math.min(50, Number.isFinite(parsed) ? parsed : 12));
+    }),
+});
+
 export type SolutionCreateInput = z.infer<typeof solutionCreateSchema>;
 export type SolutionUpdateInput = z.infer<typeof solutionUpdateSchema>;
+export type SolutionListQuery = z.infer<typeof solutionListQuerySchema>;

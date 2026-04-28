@@ -1,12 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 // prisma 모듈 전체를 mock — 실제 DB 연결 없이 핸들러 단위 테스트
+// $transaction 포함
 vi.mock("@/lib/db", () => ({
   prisma: {
     solution: {
       findMany: vi.fn(),
       create: vi.fn(),
+      count: vi.fn(),
     },
+    $transaction: vi.fn(),
   },
 }));
 
@@ -21,10 +24,22 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { NextRequest } from "next/server";
 
-// findMany mock 함수 타입 단언
+// mock 함수 타입 단언
 const mockFindMany = prisma.solution.findMany as ReturnType<typeof vi.fn>;
+const mockCount = prisma.solution.count as ReturnType<typeof vi.fn>;
+const mockTransaction = prisma.$transaction as ReturnType<typeof vi.fn>;
 const mockCreate = prisma.solution.create as ReturnType<typeof vi.fn>;
 const mockAuth = auth as ReturnType<typeof vi.fn>;
+
+// $transaction이 배열 인자를 받아 각 Promise를 실행하는 기본 구현
+function setupTransaction(items: unknown[], total: number) {
+  mockFindMany.mockResolvedValue(items);
+  mockCount.mockResolvedValue(total);
+  // $transaction([findManyPromise, countPromise]) 형태를 처리
+  mockTransaction.mockImplementation((arr: Promise<unknown>[]) =>
+    Promise.all(arr)
+  );
+}
 
 describe("GET /api/solutions", () => {
   beforeEach(() => {
@@ -32,54 +47,121 @@ describe("GET /api/solutions", () => {
     vi.clearAllMocks();
   });
 
-  it("findMany가 빈 배열을 반환하면 items=[] 과 status 200 을 반환한다", async () => {
-    mockFindMany.mockResolvedValue([]);
+  it("findMany가 빈 배열을 반환하면 items=[], total=0, pageCount=1, page=1, pageSize=12 를 반환한다", async () => {
+    setupTransaction([], 0);
 
     const res = await GET(new NextRequest("http://test/api/solutions"));
 
     expect(res.status).toBe(200);
-
     const body = await res.json();
-    expect(body).toEqual({ items: [] });
+    expect(body.items).toEqual([]);
+    expect(body.total).toBe(0);
+    expect(body.pageCount).toBe(1);
+    expect(body.page).toBe(1);
+    expect(body.pageSize).toBe(12);
   });
 
-  it("findMany가 3건을 반환하면 items.length===3 이고 첫 번째 객체에 slug 필드가 있다", async () => {
+  it("findMany가 3건을 반환하면 items.length===3, total===3, pageCount===1, 첫 번째에 slug 필드", async () => {
     // 시드 데이터와 유사한 더미 솔루션 3건
     const fakeItems = [
       { id: "1", slug: "3d-planner", title: "3D Planner", published: true },
       { id: "2", slug: "kanban-lite", title: "Kanban Lite", published: true },
       { id: "3", slug: "diagram-studio", title: "Diagram Studio", published: true },
     ];
-    mockFindMany.mockResolvedValue(fakeItems);
+    setupTransaction(fakeItems, 3);
 
     const res = await GET(new NextRequest("http://test/api/solutions"));
 
     expect(res.status).toBe(200);
-
     const body = await res.json();
     expect(body.items).toHaveLength(3);
+    expect(body.total).toBe(3);
+    expect(body.pageCount).toBe(1);
     // 첫 번째 항목에 slug 필드가 존재해야 함
     expect(body.items[0]).toHaveProperty("slug");
   });
 
-  it("findMany가 throw 하면 status 500 과 error.code='internal_error' 를 반환한다", async () => {
-    mockFindMany.mockRejectedValue(new Error("DB 연결 실패"));
+  it("$transaction 내부 findMany 가 throw 하면 status 500 과 error.code='internal_error' 를 반환한다", async () => {
+    // $transaction 자체가 실패하는 상황 시뮬레이션
+    mockTransaction.mockRejectedValue(new Error("DB 연결 실패"));
 
     const res = await GET(new NextRequest("http://test/api/solutions"));
 
     expect(res.status).toBe(500);
-
     const body = await res.json();
     expect(body.error.code).toBe("internal_error");
   });
 
   it("200 응답에 Cache-Control: no-store 헤더가 포함된다", async () => {
-    mockFindMany.mockResolvedValue([]);
+    setupTransaction([], 0);
 
     const res = await GET(new NextRequest("http://test/api/solutions"));
 
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("q 파라미터 전달 시 findMany 가 OR 조건(title+summary contains)을 받는다", async () => {
+    setupTransaction([], 0);
+
+    await GET(new NextRequest("http://test/api/solutions?q=planner"));
+
+    // $transaction에 전달된 배열의 첫 번째 원소(findMany call) 확인
+    const findManyCallArgs = mockFindMany.mock.calls[0][0];
+    expect(findManyCallArgs.where.AND).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          OR: expect.arrayContaining([
+            { title: { contains: "planner", mode: "insensitive" } },
+            { summary: { contains: "planner", mode: "insensitive" } },
+          ]),
+        }),
+      ])
+    );
+  });
+
+  it("tags=foo,bar 전달 시 findMany 가 tags.hasEvery=['foo','bar'] 조건을 받는다", async () => {
+    setupTransaction([], 0);
+
+    await GET(new NextRequest("http://test/api/solutions?tags=foo,bar"));
+
+    const findManyCallArgs = mockFindMany.mock.calls[0][0];
+    expect(findManyCallArgs.where.AND).toEqual(
+      expect.arrayContaining([
+        { tags: { hasEvery: ["foo", "bar"] } },
+      ])
+    );
+  });
+
+  it("page=2&pageSize=5 전달 시 skip=5, take=5 로 findMany 를 호출한다", async () => {
+    setupTransaction([], 0);
+
+    await GET(new NextRequest("http://test/api/solutions?page=2&pageSize=5"));
+
+    const findManyCallArgs = mockFindMany.mock.calls[0][0];
+    expect(findManyCallArgs.skip).toBe(5);
+    expect(findManyCallArgs.take).toBe(5);
+  });
+
+  it("pageSize=999 전달 시 50으로 클램프되어 take=50 으로 findMany 를 호출한다", async () => {
+    setupTransaction([], 0);
+
+    await GET(new NextRequest("http://test/api/solutions?pageSize=999"));
+
+    const findManyCallArgs = mockFindMany.mock.calls[0][0];
+    expect(findManyCallArgs.take).toBe(50);
+  });
+
+  it("q 가 80자를 초과하면 400 과 error.code='validation_error' 를 반환한다", async () => {
+    const longQ = "a".repeat(81);
+
+    const res = await GET(
+      new NextRequest(`http://test/api/solutions?q=${encodeURIComponent(longQ)}`)
+    );
+
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe("validation_error");
   });
 });
 
