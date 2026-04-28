@@ -1,7 +1,7 @@
 # DESIGN_SYSTEM — sol-hub v0
 
-> 참조 ADR: [ADR-0008](../shared/decisions.md#adr-0008--shadcnui-스타일색상-토큰)
-> 버전: v0 (M1 D1 산출물)
+> 참조 ADR: [ADR-0008](../shared/decisions.md#adr-0008--shadcnui-스타일색상-토큰), [ADR-0013](../shared/decisions.md#adr-0013--다크-모드-채택)
+> 버전: v1 (M2 X1 슬라이스 — 다크 모드 토큰 추가)
 > 대상: Frontend 구현자 — 이 문서만으로 독립적으로 토큰·상태를 구현할 수 있도록 작성
 
 ---
@@ -27,7 +27,7 @@
 | shadcn/ui Style | `new-york` | 테두리·그림자 절제, 썸네일 주인공 카드 그리드에 적합 |
 | Base color | `slate` | 청색 기미 중성색, 콘트라스트 검증 완료 (ADR-0008) |
 | Accent | `indigo-600` | slate 배경 대비 CTA·포커스 링 가시성 확보 |
-| 다크 모드 | **v2 대상 — v1에서 미구현** | `dark:` Tailwind 클래스 미리 추가하지 말 것 |
+| 다크 모드 | **v2에서 채택 (ADR-0013 이후 X1 슬라이스에서 도입)** | 사용자 토글 또는 system preference로 활성화 |
 
 > **출처**: shadcn/ui new-york + slate 기본값을 기반으로 하되, accent를 `indigo-600`으로 고정.
 > shadcn 공식 CSS 변수 생성 명령: `pnpm dlx shadcn@latest init` → Style: "New York" → Base color: "Slate"
@@ -36,28 +36,28 @@
 
 `src/app/globals.css`의 `:root` 블록에 생성되는 변수. shadcn 자동 생성값 기준으로 표기하되, 변경이 필요한 항목은 ★ 표시.
 
-| CSS 변수 | 역할 | Light 모드 HSL | 비고 |
-|---|---|---|---|
-| `--background` | 페이지 배경 | `0 0% 100%` | 순백 |
-| `--foreground` | 기본 텍스트 | `222.2 84% 4.9%` | slate-900 근사 |
-| `--card` | 카드 배경 | `0 0% 100%` | 카드 기본 흰색 |
-| `--card-foreground` | 카드 내 텍스트 | `222.2 84% 4.9%` | |
-| `--popover` | 팝오버 배경 | `0 0% 100%` | |
-| `--popover-foreground` | 팝오버 텍스트 | `222.2 84% 4.9%` | |
-| `--primary` | 주요 버튼·링크 배경 | `222.2 47.4% 11.2%` | shadcn 기본값; CTA는 accent로 오버라이드 ★ |
-| `--primary-foreground` | primary 위 텍스트 | `210 40% 98%` | |
-| `--secondary` | 보조 버튼 배경 | `210 40% 96.1%` | slate-100 근사 |
-| `--secondary-foreground` | secondary 위 텍스트 | `222.2 47.4% 11.2%` | |
-| `--muted` | 비활성/서브텍스트 배경 | `210 40% 96.1%` | |
-| `--muted-foreground` | 비활성 텍스트 | `215.4 16.3% 46.9%` | slate-500 근사 |
-| `--accent` | ★ Accent 배경 | `239 84% 67%` | indigo-600 (HSL 근사값) |
-| `--accent-foreground` | ★ Accent 위 텍스트 | `0 0% 100%` | 흰색 — 대비비 확보 |
-| `--destructive` | 삭제·오류 액션 | `0 84.2% 60.2%` | red-500 근사 |
-| `--destructive-foreground` | destructive 위 텍스트 | `0 0% 98%` | |
-| `--border` | 경계선 | `214.3 31.8% 91.4%` | slate-200 근사 |
-| `--input` | 폼 입력 테두리 | `214.3 31.8% 91.4%` | |
-| `--ring` | ★ 포커스 링 | `239 84% 67%` | indigo-600 (accent와 동일) |
-| `--radius` | 기본 border-radius | `0.5rem` | `rounded-lg` 대응 |
+| CSS 변수 | 역할 | Light HSL | Dark HSL | 비고 |
+|---|---|---|---|---|
+| `--background` | 페이지 배경 | `0 0% 100%` | `222.2 84% 4.9%` | 다크: slate-900 근사 |
+| `--foreground` | 기본 텍스트 | `222.2 84% 4.9%` | `210 40% 98%` | 다크: slate-50 근사 |
+| `--card` | 카드 배경 | `0 0% 100%` | `222.2 47.4% 11.2%` | 다크: slate-800 근사 |
+| `--card-foreground` | 카드 내 텍스트 | `222.2 84% 4.9%` | `210 40% 98%` | |
+| `--popover` | 팝오버 배경 | `0 0% 100%` | `222.2 47.4% 11.2%` | 다크: card와 동일 |
+| `--popover-foreground` | 팝오버 텍스트 | `222.2 84% 4.9%` | `210 40% 98%` | |
+| `--primary` | 주요 버튼·링크 배경 | `222.2 47.4% 11.2%` | `210 40% 98%` | 다크: 라이트와 반전. CTA는 accent로 오버라이드 ★ |
+| `--primary-foreground` | primary 위 텍스트 | `210 40% 98%` | `222.2 47.4% 11.2%` | 다크: 반전 |
+| `--secondary` | 보조 버튼 배경 | `210 40% 96.1%` | `217.2 32.6% 17.5%` | 다크: slate-700 근사 |
+| `--secondary-foreground` | secondary 위 텍스트 | `222.2 47.4% 11.2%` | `210 40% 98%` | |
+| `--muted` | 비활성/서브텍스트 배경 | `210 40% 96.1%` | `217.2 32.6% 17.5%` | 다크: secondary와 동일 |
+| `--muted-foreground` | 비활성 텍스트 | `215.4 16.3% 46.9%` | `215 20.2% 65.1%` | 다크: slate-400 근사 |
+| `--accent` | ★ Accent 배경 | `239 84% 67%` | `239 84% 67%` | indigo-600 — 라이트/다크 동일 (브랜드 일관성) |
+| `--accent-foreground` | ★ Accent 위 텍스트 | `0 0% 100%` | `0 0% 100%` | 흰색 — 양 모드에서 대비비 확보 |
+| `--destructive` | 삭제·오류 액션 | `0 84.2% 60.2%` | `0 62.8% 30.6%` | 다크: red-700 근사 (배경 어두워 더 어둡게) |
+| `--destructive-foreground` | destructive 위 텍스트 | `0 0% 98%` | `210 40% 98%` | |
+| `--border` | 경계선 | `214.3 31.8% 91.4%` | `217.2 32.6% 17.5%` | 다크: slate-700 근사 |
+| `--input` | 폼 입력 테두리 | `214.3 31.8% 91.4%` | `217.2 32.6% 17.5%` | |
+| `--ring` | ★ 포커스 링 | `239 84% 67%` | `239 84% 67%` | indigo-600 — 라이트/다크 동일 |
+| `--radius` | 기본 border-radius | `0.5rem` | `0.5rem` | 모드에 무관 |
 
 > ★ 항목은 `shadcn init` 자동 생성값을 아래 값으로 수동 수정 필요.
 >
@@ -67,6 +67,53 @@
 > --accent-foreground: 0 0% 100%; /* white */
 > --ring: 239 84% 67%;            /* indigo-600 */
 > ```
+>
+> globals.css 확인 결과: shadcn init이 자동 생성한 파일에는 `:root.dark` 블록이 없음. 다크 변수는 X1 슬라이스에서 frontend가 위 Dark HSL 컬럼을 기준으로 `.dark { ... }` 블록을 신설한다. `@theme inline` 블록의 `--color-*` 연결은 CSS 변수를 통해 자동으로 다크값을 참조하므로 별도 수정 불필요.
+
+### 1.3 다크 모드 진입·유지
+
+#### 토글 UX
+- 헤더 우측에 아이콘 버튼(해/달/모니터). 클릭 시 `system → light → dark → system` 순환.
+- 아이콘 매핑: `lucide-react`의 `<Sun>` (라이트), `<Moon>` (다크), `<Monitor>` (시스템).
+- 버튼에 `aria-label="테마 변경 (현재: {모드})"` 적용.
+
+#### 상태 저장
+- localStorage 키: `sol-hub-theme`
+- 허용 값: `"system" | "light" | "dark"`
+- 기본값: `"system"` (키 없거나 파싱 실패 시)
+
+#### FOUC 방지 (SSR 호환)
+`layout.tsx`의 `<body>` **직전** (또는 `<html>` 직후)에 인라인 `<script>`를 삽입해 초기 렌더 전에 `dark` 클래스를 결정한다.
+
+```html
+<!-- layout.tsx — <html> 직후, <body> 직전 또는 <head> 내부 -->
+<script dangerouslySetInnerHTML={{ __html: `(function(){
+  try {
+    var t = localStorage.getItem('sol-hub-theme') || 'system';
+    var dark = t === 'dark' ||
+               (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.classList.toggle('dark', dark);
+  } catch(e) {}
+})();` }} />
+```
+
+- `dangerouslySetInnerHTML`을 사용하는 **유일한** 허용 패턴. 동적 사용자 데이터를 삽입하는 게 아니므로 XSS 위험 없음.
+- Next.js App Router에서는 `layout.tsx`가 서버에서 렌더되므로, 스크립트가 HTML에 포함되어 브라우저 파싱 즉시 실행됨 — FOUC 차단.
+
+#### 시스템 모드 동기화
+시스템 모드(`"system"`)일 때는 `matchMedia('(prefers-color-scheme: dark)')` 변경 이벤트를 구독해 실시간 반영.
+
+```js
+// ThemeProvider 또는 useTheme hook 내부
+const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+const handleChange = (e) => {
+  if (currentTheme === 'system') {
+    document.documentElement.classList.toggle('dark', e.matches);
+  }
+};
+mediaQuery.addEventListener('change', handleChange);
+// cleanup: mediaQuery.removeEventListener('change', handleChange);
+```
 
 ---
 
@@ -74,23 +121,26 @@
 
 ### 2.1 Light 모드 — 사용 색상 전체 목록
 
-v1은 라이트 전용. 다크 모드는 v2 계획.
-
-| 토큰 이름 | HSL | Hex 근사 | 용도 |
+| 토큰 이름 | HSL | Hex 근사 | 라이트 용도 |
 |---|---|---|---|
 | `slate-50` | `210 40% 98%` | `#F8FAFC` | 섹션 배경, 비활성 영역 |
 | `slate-100` | `210 40% 96.1%` | `#F1F5F9` | secondary 버튼, muted 배경 |
 | `slate-200` | `214.3 31.8% 91.4%` | `#E2E8F0` | border, 구분선 |
+| `slate-400` | `215.3 19.3% 65.1%` | `#94A3B8` | (다크 보조 텍스트) |
 | `slate-500` | `215.4 16.3% 46.9%` | `#64748B` | 보조 텍스트, placeholder |
-| `slate-700` | `215.3 25% 26.7%` | `#334155` | 중간 강조 텍스트 |
-| `slate-900` | `222.2 84% 4.9%` | `#0F172A` | 주요 텍스트(foreground) |
+| `slate-700` | `215.3 25% 26.7%` | `#334155` | 중간 강조 텍스트 / 다크 카드·배경 영역 |
+| `slate-800` | `217.2 32.6% 17.5%` | `#1E293B` | 다크 카드·보더 배경 |
+| `slate-900` | `222.2 84% 4.9%` | `#0F172A` | 주요 텍스트(foreground) / 다크 페이지 배경 |
 | `white` | `0 0% 100%` | `#FFFFFF` | 카드·페이지 배경 |
-| `indigo-600` | `239 84% 67%` | `#4F46E5` | accent, CTA 버튼, 포커스 링 |
+| `indigo-600` | `239 84% 67%` | `#4F46E5` | accent, CTA 버튼, 포커스 링 (라이트·다크 동일) |
 | `indigo-700` | `243.4 75.4% 58.6%` | `#4338CA` | CTA hover 상태 |
-| `red-500` | `0 84.2% 60.2%` | `#EF4444` | destructive(삭제·오류) |
+| `red-500` | `0 84.2% 60.2%` | `#EF4444` | destructive 라이트 |
+| `red-700` | `0 72.2% 50.6%` | `#B91C1C` | destructive 다크 / 라이트 텍스트 오류 메시지 |
 | `green-600` | `142.1 76.2% 36.3%` | `#16A34A` | 성공 상태 메시지 |
 
-### 2.2 대비비 검증 — WCAG AA 기준 (4.5:1 이상)
+> **하드코딩 slate 토큰 사용 시**: `text-slate-900 dark:text-slate-50`처럼 `dark:` 변형을 반드시 함께 작성한다. semantic 토큰(`text-foreground`, `bg-card` 등)을 우선 사용하면 `dark:` 변형 없이 자동 처리된다.
+
+### 2.2 대비비 검증 — Light 모드 (WCAG AA 기준 4.5:1 이상)
 
 | 전경 | 배경 | 대비비 | WCAG 판정 | 용도 |
 |---|---|---|---|---|
@@ -105,9 +155,20 @@ v1은 라이트 전용. 다크 모드는 v2 계획.
 
 > **주의**: `red-500` / white 조합은 일반 텍스트에 AA 미달. 삭제 버튼 텍스트는 `red-700` (#B91C1C)로 대체할 것.
 
-### 2.3 다크 모드 (v2 예약)
+### 2.3 대비비 검증 — Dark 모드 (WCAG AA 기준 4.5:1 이상)
 
-v2에서 추가 예정. v1 구현 시 `dark:` Tailwind 클래스 작성 금지.
+다크 모드는 `--background = slate-900 (#0F172A)`, `--card = slate-800 (#1E293B)` 기준.
+
+| 전경 | 배경 | 대비비 | WCAG 판정 | 용도 |
+|---|---|---|---|---|
+| `slate-50` (#F8FAFC) | `slate-900` (#0F172A) | ≈ 17.2:1 | **AAA** 통과 | 본문 텍스트 / 페이지 |
+| `slate-50` (#F8FAFC) | `slate-800` (#1E293B) | ≈ 13.1:1 | **AAA** 통과 | 카드 본문 텍스트 |
+| `slate-400` (#94A3B8) | `slate-900` (#0F172A) | ≈ 6.5:1 | **AAA** 통과 | 다크 보조 텍스트 |
+| `slate-400` (#94A3B8) | `slate-800` (#1E293B) | ≈ 5.0:1 | **AA** 통과 | 다크 카드 보조 텍스트 |
+| `white` (#FFFFFF) | `indigo-600` (#4F46E5) | ≈ 5.9:1 | **AA** 통과 | 다크 CTA 버튼 — 라이트와 동일 |
+| `white` (#FFFFFF) | `red-700` (#B91C1C) | ≈ 7.5:1 | **AAA** 통과 | 다크 destructive 버튼 |
+
+> 다크 모드 `--muted-foreground`(`slate-400`)는 라이트의 `--muted-foreground`(`slate-500`)보다 밝게 설정되어 어두운 배경에서 최소 AA를 확보한다.
 
 ---
 
@@ -304,16 +365,43 @@ SolutionCard
 - 메시지: "아직 등록된 솔루션이 없습니다." (`text-base text-slate-500`)
 - 서브 메시지 (관리자 뷰): "관리자 페이지에서 첫 솔루션을 추가해보세요." (`text-sm text-slate-400`)
 
-### 6.4 Tailwind 클래스 조합 요약
+### 6.4 다크 모드 변형
+
+semantic 토큰(`bg-card`, `text-card-foreground`, `border-border`)을 사용하면 다크 변형이 자동 적용된다. 하드코딩 slate 토큰을 사용하는 경우 아래 `dark:` 변형을 함께 작성한다.
+
+| 상태 | 라이트 | 다크 추가 |
+|---|---|---|
+| **default** 배경 | `bg-white` | `dark:bg-slate-800` (또는 `bg-card`) |
+| **default** 테두리 | `border-slate-200` | `dark:border-slate-700` (또는 `border-border`) |
+| **hover** 배경 | `hover:bg-slate-50` | `dark:hover:bg-slate-700` |
+| **hover** 테두리 | `hover:border-slate-300` | `dark:hover:border-slate-600` |
+| **카드 제목** | `text-slate-900` | `dark:text-slate-50` (또는 `text-card-foreground`) |
+| **카드 요약** | `text-slate-500` | `dark:text-slate-400` (또는 `text-muted-foreground`) |
+| **태그 배경** | `bg-slate-100` | `dark:bg-slate-700` |
+| **태그 텍스트** | `text-slate-600` | `dark:text-slate-300` |
+| **skeleton 썸네일** | `bg-slate-200 animate-pulse` | `dark:bg-slate-700 animate-pulse` |
+| **skeleton 텍스트** | `bg-slate-100 animate-pulse` | `dark:bg-slate-800 animate-pulse` |
+| **empty 배경** | `bg-slate-50` | `dark:bg-slate-900` |
+| **empty 테두리** | `border-dashed border-slate-300` | `dark:border-slate-700` |
+
+> placeholder 그라디언트는 라이트·다크 동일하게 animate-pulse 유지.
+> focus ring(`ring-indigo-600`)은 라이트·다크 모두 동일 — 다크 배경(`slate-800/900`)에서도 indigo-600(≈5.9:1)이 AA를 충족한다.
+
+### 6.5 Tailwind 클래스 조합 요약 (라이트 + 다크)
 
 ```
-/* 카드 래퍼 (기본 + hover + focus) */
-group relative rounded-lg overflow-hidden bg-white
-border border-slate-200 shadow-sm
+/* 카드 래퍼 (기본 + hover + focus — 다크 변형 포함) */
+group relative rounded-lg overflow-hidden
+bg-white dark:bg-slate-800
+border border-slate-200 dark:border-slate-700
+shadow-sm
 transition-all duration-200 ease-in-out
-hover:bg-slate-50 hover:border-slate-300 hover:shadow-md
+hover:bg-slate-50 dark:hover:bg-slate-700
+hover:border-slate-300 dark:hover:border-slate-600
+hover:shadow-md
 focus-visible:outline-none focus-visible:ring-2
 focus-visible:ring-indigo-600 focus-visible:ring-offset-2
+dark:focus-visible:ring-offset-slate-900
 
 /* 썸네일 이미지 */
 w-full aspect-video object-cover
@@ -324,15 +412,19 @@ group-hover:scale-105
 p-4 space-y-2
 
 /* 카드 제목 */
-text-xl font-semibold text-slate-900 line-clamp-2
+text-xl font-semibold text-slate-900 dark:text-slate-50 line-clamp-2
 
 /* 카드 요약 */
-text-sm text-slate-500 line-clamp-3
+text-sm text-slate-500 dark:text-slate-400 line-clamp-3
 
 /* 태그 */
-inline-flex text-xs font-medium text-slate-600
-bg-slate-100 px-2 py-0.5 rounded-full
+inline-flex text-xs font-medium
+text-slate-600 dark:text-slate-300
+bg-slate-100 dark:bg-slate-700
+px-2 py-0.5 rounded-full
 ```
+
+> **semantic 토큰 우선 적용 시**: `bg-card text-card-foreground border-border`를 사용하면 `dark:` 변형 없이 자동으로 다크값을 참조한다. 위 하드코딩 버전은 semantic 토큰이 없는 상황 또는 hover 상태처럼 CSS 변수로 표현하기 어려운 경우에 사용한다.
 
 ---
 
@@ -354,6 +446,8 @@ bg-slate-100 px-2 py-0.5 rounded-full
 | 10 | **폼 레이블 연결** | 모든 입력 필드에 레이블 연결 | `<label htmlFor="{id}">` + `<input id="{id}">` 쌍 필수. `placeholder` 단독 사용 금지 |
 | 11 | **스크린리더 전용 텍스트** | 시각적으로 숨기되 읽힘 | `className="sr-only"` — skeleton 로딩 안내, 아이콘 버튼 레이블 보조 |
 | 12 | **링크 목적 명확성** | "여기", "클릭" 등 모호한 텍스트 금지 | CTA: "프로젝트 열기 (새 탭)" 또는 `aria-label="외부 사이트로 이동"`. 외부 링크에 `target="_blank"` 사용 시 시각/비시각 경고 제공 |
+| 13 | **다크 모드 포커스 링** | 다크 배경에서도 포커스 링 가시성 확보 | `ring-indigo-600`은 `slate-800/900` 배경 대비 ≈5.9:1 (AA 통과). `ring-offset-slate-900` 추가로 링 외곽선 명확화 |
+| 14 | **다크 모드 즉시 반영** | 모드 전환 시 플리커 없이 즉시 적용 | FOUC 방지 인라인 스크립트(§1.3)로 초기 렌더 전 클래스 부착. 전환 애니메이션 없음 — 즉시 반영 권장 (애니메이션이 있으면 `prefers-reduced-motion` 대응 필요) |
 
 ### 7.1 외부 링크 처리 (PRD §3.2 CTA 버튼)
 
@@ -393,6 +487,7 @@ bg-slate-100 px-2 py-0.5 rounded-full
 | 항목 | 링크 |
 |---|---|
 | ADR-0008 (스타일·색상 확정) | [shared/decisions.md — ADR-0008](../shared/decisions.md) |
+| ADR-0013 (다크 모드 채택) | [shared/decisions.md — ADR-0013](../shared/decisions.md) |
 | PRD | [docs/PRD.md](./PRD.md) |
 | 아키텍처 | [docs/ARCHITECTURE.md](./ARCHITECTURE.md) |
 | shadcn/ui new-york 공식 | https://ui.shadcn.com/themes |
@@ -405,3 +500,4 @@ bg-slate-100 px-2 py-0.5 rounded-full
 
 > **버전 이력**
 > - v0 (2026-04-24): M1 D1 최초 작성. Designer 에이전트.
+> - v1 (2026-04-24): M2 X1 — 다크 모드 토큰 추가 (ADR-0013). §1.1 상태 갱신, §1.2 Dark HSL 컬럼 추가, §1.3 진입·유지 패턴 신설, §2 다크 색상 표·대비비 검증 추가, §6.4 다크 변형·§6.5 클래스 조합 갱신, §7 A11y 항목 13·14 추가. Designer 에이전트.

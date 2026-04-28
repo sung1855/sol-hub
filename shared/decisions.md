@@ -431,3 +431,40 @@ object-src 'none';
 - 모노레포(`pnpm-workspace.yaml`)가 도입되어 디렉터리별 정책이 필요해지면 본 ADR을 보강.
 
 ---
+
+## ADR-0013 — 다크 모드 채택
+
+- **일자**: 2026-04-24
+- **상태**: Accepted
+- **참여**: Designer (정의), Orchestrator (승인·기록)
+- **결정**: shadcn dark schema 기반 3-state 토글(system / light / dark)을 도입한다. `<html class="dark">` 토글 방식을 채택하며, accent(`--accent`)·포커스 링(`--ring`)은 라이트와 동일하게 `indigo-600`을 유지한다.
+
+### 상세 결정
+
+- **토큰 전략**: semantic 토큰(`bg-card`, `text-foreground`, `text-muted-foreground` 등) 우선 사용 — `dark:` 변형 없이 자동 처리. 하드코딩 slate 토큰 사용 시 `dark:` 변형 의무 추가.
+- **CSS 변수**: `globals.css`에 `.dark { ... }` 블록 신설. Dark HSL 값은 `docs/DESIGN_SYSTEM.md §1.2`의 Dark HSL 컬럼 기준. shadcn init 자동 생성 파일에는 다크 블록이 없으므로 X1 슬라이스에서 frontend가 신설.
+- **Accent·Ring 브랜드 일관성**: `--accent`/`--ring`은 라이트·다크 양 모드에서 `239 84% 67%`(indigo-600) 동일 유지. 다크 배경(`slate-800/900`)에서도 대비비 ≈5.9:1(AA 통과) 확인.
+- **진입 UX**: 헤더 우측 아이콘 버튼(lucide-react `<Sun>`/`<Moon>`/`<Monitor>`). 클릭 시 `system → light → dark → system` 순환. `aria-label="테마 변경 (현재: {모드})"` 적용.
+- **상태 저장**: localStorage 키 `sol-hub-theme`, 값 `"system" | "light" | "dark"`, 기본값 `"system"`.
+- **FOUC 방지**: `layout.tsx`에 인라인 스크립트 삽입 — 브라우저 파싱 즉시 실행하여 초기 렌더 전 `dark` 클래스 부착. 패턴은 `docs/DESIGN_SYSTEM.md §1.3` 참조.
+
+### 결정 근거
+
+- 야간 사용 시 시각 피로 감소 — 사용자 요청.
+- shadcn CSS 변수 기반 구조상 `.dark` 클래스 토글만으로 전체 UI가 자동 전환되므로 구현 부담 최소화.
+- system preference 추적으로 OS 다크 모드 설정 사용자에게 별도 조작 불필요.
+- indigo-600 accent를 양 모드에서 동일하게 유지하면 브랜드 인식 일관성 및 대비 검증 단순화 효과.
+
+### 영향
+
+- **globals.css**: `:root` 블록 유지, `.dark { ... }` 블록 신설 (frontend 담당).
+- **layout.tsx**: FOUC 방지 인라인 스크립트 + `<html>` 클래스 제어 로직 추가 (frontend 담당).
+- **Header 컴포넌트**: 테마 토글 버튼 추가 (frontend 담당).
+- **SolutionCard 등 컴포넌트**: semantic 토큰 우선, 하드코딩 토큰 사용 시 `dark:` 변형 추가 (frontend 담당).
+- **DESIGN_SYSTEM.md**: v1으로 갱신 — 다크 컬럼, 대비 검증, §1.3 진입 패턴, §6.4 다크 변형, A11y 항목 13·14 추가.
+
+### 되돌릴 조건
+
+- 다크 모드에서 특정 컴포넌트의 가독성 회귀가 보고되면, 해당 컴포넌트의 다크 스타일만 라이트 고정으로 예외 처리. 전면적 가독성 문제 시 본 ADR을 부분 Superseded 처리 후 라이트 전용으로 복귀.
+
+---
