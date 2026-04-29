@@ -515,3 +515,72 @@ images: {
 - 사용자 업로드 SVG 허용이 요구사항에 추가되면 본 ADR을 Superseded 처리하고 sanitize 파이프라인(예: `svgo` strict + `dompurify` SVG 모드) 도입을 별도 ADR로 평가.
 
 ---
+
+## ADR-0015 — 이미지 저장소 추상화 및 S3/R2 전환 계획
+
+- **일자**: 2026-04-29
+- **상태**: Accepted (인터페이스 정의) / 구현은 운영 PaaS 결정 시점에 진행
+- **참여**: Orchestrator (결정), Backend (구현 위임), Security (정책 검토 위임)
+- **결정**: `public/uploads/`에 직접 저장하는 현재 방식을 **`ImageStorage` 추상화**로 격리하고, 운영 PaaS 결정 시점에 S3/R2 어댑터로 무중단 전환할 수 있도록 설계만 미리 합의한다. 본 ADR 수락 시점에는 `LocalDiskStorage` 어댑터만 구현(현행 동작 유지), `S3Storage` / `R2Storage`는 운영 결정 후 추가.
+
+### 배경
+- 현재 `/api/uploads`는 `public/uploads/<uuid>.<ext>`에 직접 `writeFile`. PaaS(Vercel·Cloud Run) 서버리스 환경에서는 영속 디스크가 없어 동작 불가.
+- 멀티 인스턴스 / 다중 리전에서도 단일 디스크 가정은 깨짐.
+- 외부 사이트 자산(NSPACE 썸네일 — ADR-0014 컨텍스트의 `public/seed/nspace.jpg`)도 향후 자체 호스팅으로 옮길 때 동일한 추상화가 필요.
+
+### 인터페이스 (선언만, 구현은 추후)
+
+```ts
+// src/lib/storage/types.ts (신규 예정)
+export type StoredImage = {
+  /** 절대 또는 상대 URL — next/image의 src에 그대로 사용 가능 */
+  url: string;
+  /** 객체 키(저장소 내부 경로). 삭제·만료에 사용 */
+  key: string;
+  mime: string;
+  size: number;
+};
+
+export interface ImageStorage {
+  put(input: { buffer: Buffer; mime: string; ext: string }): Promise<StoredImage>;
+  delete(key: string): Promise<void>;
+}
+```
+
+### 어댑터
+
+| 어댑터 | 환경 | 키 형식 | URL 형식 |
+|---|---|---|---|
+| `LocalDiskStorage` | 로컬 dev / VM 운영 | `<uuid>.<ext>` | `/uploads/<uuid>.<ext>` (`public/` 정적 서빙) |
+| `S3Storage` (M2 이연) | AWS / MinIO | `uploads/<uuid>.<ext>` | 서명 URL(공개 자산은 CloudFront/공개 버킷) |
+| `R2Storage` (M2 이연) | Cloudflare | 동일 | R2 공개 URL 또는 Workers 라우트 |
+
+선택은 `STORAGE_DRIVER` 환경 변수(`local` / `s3` / `r2`)와 어댑터별 추가 환경 변수로 결정.
+
+### 호출부 변경 (구현 시)
+
+- `src/app/api/uploads/route.ts`: 직접 `writeFile` 대신 `storage.put({ buffer, mime, ext })` 호출.
+- `src/lib/uploadCleanup.ts`: 정규식·jail check를 유지하되 실제 삭제는 `storage.delete(key)`. 키 추출 함수는 어댑터별 매핑.
+- 기존 `/uploads/<uuid>.<ext>` 정규식과 `thumbnailUrl` validator는 그대로 유지(URL 형식 호환).
+
+### 보안 요구사항 (S3/R2 어댑터 도입 시)
+
+- **버킷 권한**: write는 백엔드 자격증명만(IAM 정책 최소 권한 — `s3:PutObject` / `s3:DeleteObject` only). public read는 별도 prefix.
+- **서명 URL 만료**: 비공개 자산은 5~15분, 공개 자산은 직접 URL.
+- **MIME / 크기 / magic bytes 검증**: 어댑터로 책임 이동 금지 — 호출부(`/api/uploads`)에서 계속 수행. 어댑터는 신뢰된 입력만 받는 단순 저장소.
+- **공급망**: AWS SDK / Cloudflare SDK는 추가 시점에 SECURITY_NOTES §6.1 절차(audit + 리뷰)로 도입.
+
+### 마이그레이션 절차 (계획)
+
+1. 본 ADR Accepted (인터페이스만 합의 — **현 단계**).
+2. 운영 PaaS 결정 ([docs/DEPLOY.md](../docs/DEPLOY.md) §3.3).
+3. 어댑터 구현 + `STORAGE_DRIVER` 환경 변수 도입. 기존 데이터(`public/uploads/`)는 일회성 마이그레이션 스크립트로 새 저장소에 업로드.
+4. `Solution.thumbnailUrl` DB 데이터 일괄 갱신(URL 변경). slug alias 패턴과 유사한 backfill.
+5. 추상화 도입 후 회귀 테스트(기존 업로드 단위/E2E)로 검증.
+
+### 되돌릴 조건
+
+- 운영이 단일 VM(자체 디스크) 영구 유지로 결정되면 추상화 도입 자체를 보류하고 `LocalDiskStorage`만 사용. ADR을 Status: Deferred로 표기.
+- AWS SDK 도입 비용이 부담스러우면 R2 단독 또는 자체 MinIO 인스턴스로 시작.
+
+---
