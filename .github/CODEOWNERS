@@ -1,0 +1,33 @@
+# CODEOWNERS — sol-hub
+# https://docs.github.com/repositories/managing-your-repositorys-settings-and-security/customizing-your-repository/about-code-owners
+#
+# 파일·디렉터리별 자동 reviewer 지정.
+# Dependabot PR auto-reviewer (ADR-0012 §향후 보강) 및 일반 PR review 라우팅에 사용.
+# 이 파일이 추가되어도 GitHub UI에서 Branch protection 'Require review from Code Owners'가
+# 켜져야 강제 적용됨 — 활성화는 운영 배포 시점에 별도로 처리.
+#
+# 현재 단일 운영자 환경이라 모든 경로를 동일 owner에 라우팅. 팀이 늘면 영역별로 분기.
+
+# ── 기본값: 전체 ────────────────────────────────────────────────
+* @solideolab1
+
+# ── 보안·인증·미들웨어 (변경 전 보안 리뷰 권장) ─────────────────
+/src/proxy.ts                       @solideolab1
+/src/lib/auth.ts                    @solideolab1
+/src/lib/rateLimit.ts               @solideolab1
+/src/lib/validators/                @solideolab1
+/src/app/api/auth/                  @solideolab1
+/src/app/api/uploads/               @solideolab1
+/docs/SECURITY_NOTES.md             @solideolab1
+
+# ── 인프라·CI·환경 ──────────────────────────────────────────────
+/.github/                           @solideolab1
+/next.config.ts                     @solideolab1
+/prisma/schema.prisma               @solideolab1
+/prisma/migrations/                 @solideolab1
+/Dockerfile                         @solideolab1
+/docs/DEPLOY.md                     @solideolab1
+
+# ── 디자인 시스템·ADR ──────────────────────────────────────────
+/docs/DESIGN_SYSTEM.md              @solideolab1
+/shared/decisions.md                @solideolab1
