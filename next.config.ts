@@ -68,18 +68,23 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
-    // 개발 전용 — 로컬 dev 서버에서 /uploads/* 를 next/image 로 참조할 때만 필요 (WARN-3)
-    // 프로덕션 빌드에서는 비워둠. 외부 CDN/S3 도메인은 별도 ADR 후 명시적 화이트리스트 추가
-    remotePatterns: isDev
-      ? [
-          {
-            protocol: "http",
-            hostname: "localhost",
-            port: "3000",
-            pathname: "/uploads/**",
-          },
-        ]
-      : [],
+    // remotePatterns 화이트리스트 — next/image가 외부 도메인을 최적화하려면 명시 필요
+    remotePatterns: [
+      // 시드 샘플 썸네일 호스트 (picsum). 도메인 정책 ADR 전 임시 허용 — 운영 전 S3/CDN으로 교체
+      { protocol: "https", hostname: "picsum.photos" },
+      { protocol: "https", hostname: "fastly.picsum.photos" },
+      // 개발 전용 — 로컬 dev 서버의 /uploads/* (WARN-3)
+      ...(isDev
+        ? [
+            {
+              protocol: "http" as const,
+              hostname: "localhost",
+              port: "3000",
+              pathname: "/uploads/**",
+            },
+          ]
+        : []),
+    ],
   },
 };
 
