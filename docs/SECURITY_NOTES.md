@@ -174,7 +174,7 @@ openssl rand -base64 32
 | `image/jpeg` | O | |
 | `image/webp` | O | |
 | `image/gif` | 조건부 | M1에서는 제외 권장. 필요 시 ADR 심사 후 추가 |
-| `image/svg+xml` | X | SVG는 `<script>` 삽입으로 XSS 가능. sanitize 구현 없이는 금지 |
+| `image/svg+xml` | X | 사용자 업로드 SVG는 `<script>` 삽입으로 XSS 가능 — 차단 유지. `public/seed/*.svg` 자체 작성 자산은 ADR-0014에 따라 별도 허용(sandbox + `script-src 'none'` CSP) |
 | `application/*` | X | |
 | 위 목록 외 모든 MIME | X | 화이트리스트 방식 엄격 적용 |
 

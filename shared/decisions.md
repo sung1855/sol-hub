@@ -468,3 +468,50 @@ object-src 'none';
 - 다크 모드에서 특정 컴포넌트의 가독성 회귀가 보고되면, 해당 컴포넌트의 다크 스타일만 라이트 고정으로 예외 처리. 전면적 가독성 문제 시 본 ADR을 부분 Superseded 처리 후 라이트 전용으로 복귀.
 
 ---
+
+## ADR-0014 — SVG 자산 처리 정책 (`dangerouslyAllowSVG`)
+
+- **일자**: 2026-04-29
+- **상태**: Accepted
+- **참여**: Orchestrator (결정), Security (정책 검토 위임)
+- **결정**: `next.config.ts`의 `images.dangerouslyAllowSVG: true`를 **자체 작성 정적 자산(`public/seed/*.svg`)에 한해** 명시 허용한다. 사용자 업로드 SVG는 SECURITY_NOTES §5에 따라 **계속 차단**한다. 두 경로의 분리를 본 ADR로 명문화.
+
+### 배경
+- 시드 자산 6건 중 5건이 자체 작성 SVG 일러스트(`public/seed/*.svg`) — Next.js의 `next/image`가 이를 처리하려면 `dangerouslyAllowSVG: true` 필요.
+- 한편 `/api/uploads`는 SVG MIME(`image/svg+xml`)을 화이트리스트에서 제외 — 사용자가 업로드한 SVG는 DB의 thumbnailUrl·Markdown 본문 어디에도 도달할 수 없음.
+- "위험" 접두는 임의 사용자 SVG가 인라인 스크립트·외부 fetch로 XSS 매개체가 될 수 있어 Next.js가 경고하는 것 — 우리 경로는 신뢰 자산만이므로 수용 가능한 트레이드오프.
+
+### 정책
+
+| 경로 | 정책 |
+|---|---|
+| `public/seed/*.svg` | 허용. 자체 작성, git 이력으로 변경 추적 |
+| `public/uploads/<uuid>.<ext>` | **SVG 차단** (SECURITY_NOTES §5.1 화이트리스트 png/jpg/webp만) |
+| Markdown 본문 `<img>` | `https://` 또는 `/uploads/`만 (ADR-0010) — `/seed/`도 동일 정책 적용. SVG MIME은 사이트 정책상 도달 불가 |
+| 외부 도메인 SVG | 별도 ADR 후 명시적 화이트리스트 |
+
+### 보강 헤더
+
+`next.config.ts`에 SVG 전용 CSP를 명시(이미 적용 중):
+
+```ts
+images: {
+  dangerouslyAllowSVG: true,
+  contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
+}
+```
+
+- `script-src 'none'` — SVG 안의 `<script>` 실행 차단(브라우저 레벨)
+- `sandbox` — 외부 fetch / 폼 제출 차단
+
+### 운영 시 점검
+
+- PR에서 `public/seed/*.svg` 변경이 있으면 **인라인 `<script>` / `on*=` / `xlink:href="javascript:"` 부재** 점검(코드 리뷰 체크리스트로). 자동화는 M3+에서 lint 룰로 검토.
+- 시드 SVG는 git 이력으로 출처가 추적되므로 임의 주입 위험 ≈ 0.
+
+### 되돌릴 조건
+
+- 시드 자산이 PNG/WebP로 전환되어 SVG 경로가 사라지면 본 플래그 제거 후 `dangerouslyAllowSVG: false`로 복귀.
+- 사용자 업로드 SVG 허용이 요구사항에 추가되면 본 ADR을 Superseded 처리하고 sanitize 파이프라인(예: `svgo` strict + `dompurify` SVG 모드) 도입을 별도 ADR로 평가.
+
+---
