@@ -179,6 +179,37 @@ curl -s https://api.example.com/users | json-formatter --sort
       tags: ["json", "developer-tools", "formatter", "diff"],
       published: true,
     },
+    {
+      slug: "nspace",
+      title: "NSPACE",
+      summary:
+        "건축 도면에 특화된 파일 기반 클라우드 협업 플랫폼. 프로젝트·이슈 기반 작업, 도면 직접 마크업, HTML5 보안과 N-스크린 지원.",
+      description: `**NSPACE**(Network Space)는 건축 프로젝트의 계획부터 완성까지 전 과정을 지원하는 도면 특화 클라우드 협업 플랫폼입니다. 도면 위에 직접 의견을 남기고, 채널·프로젝트 단위 권한과 버전 관리를 통해 팀이 한 자리에서 협업할 수 있게 해줍니다.
+
+## 핵심 기능
+
+- 대용량 파일 저장과 프로젝트·폴더 단위 관리
+- 파일 버전 관리 + 체크인 / 체크아웃
+- 파일·폴더·메타데이터 통합 검색
+- 다운로드 기간·횟수·비밀번호로 통제되는 파일 공유
+- 실시간 알림과 채널 기반 권한 부여
+- HTML5 기반 보안 + N-스크린(다중 디바이스) 지원
+
+## 대상
+
+건축·설계 업무를 수행하는 팀과 조직. 도면 검토 사이클이 길고 협업 인원이 흩어져 있는 프로젝트에 특히 유효합니다.
+
+## 문의
+
+- 전화 \`+82 (02) 6365-0201\`
+- 이메일 \`nspace@nspace24.com\`
+
+> "도면이 자료실 안에 갇히지 않고 협업의 중심이 되도록" — 서비스 핵심 가치.`,
+      thumbnailUrl: "/seed/nspace.svg",
+      externalUrl: "https://nspace24.com/",
+      tags: ["도면", "클라우드협업", "건축", "보안", "n-screen"],
+      published: true,
+    },
   ];
 
   for (const sol of solutions) {
