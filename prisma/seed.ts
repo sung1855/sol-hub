@@ -205,7 +205,7 @@ curl -s https://api.example.com/users | json-formatter --sort
 - 이메일 \`nspace@nspace24.com\`
 
 > "도면이 자료실 안에 갇히지 않고 협업의 중심이 되도록" — 서비스 핵심 가치.`,
-      thumbnailUrl: "/seed/nspace.svg",
+      thumbnailUrl: "/seed/nspace.jpg",
       externalUrl: "https://nspace24.com/",
       tags: ["도면", "클라우드협업", "건축", "보안", "n-screen"],
       published: true,
