@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="JSON Formatter — JSON 포맷·검증·diff">
+  <defs>
+    <linearGradient id="bgJson" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F1F5F9"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="450" fill="url(#bgJson)"/>
+
+  <!-- title -->
+  <g font-family="Pretendard, system-ui, sans-serif" fill="#0F172A">
+    <text x="48" y="58" font-size="22" font-weight="700">JSON Formatter</text>
+    <text x="48" y="82" font-size="13" fill="#64748B">Format · Minify · Schema validate · Visual diff</text>
+  </g>
+
+  <!-- two panels: tree + raw -->
+  <g font-family="monospace">
+    <!-- tree panel -->
+    <g transform="translate(48,118)">
+      <rect width="340" height="290" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+      <rect width="340" height="32" rx="10" fill="#F1F5F9"/>
+      <rect y="22" width="340" height="10" fill="#F1F5F9"/>
+      <text x="14" y="20" font-size="11" font-weight="700" fill="#475569">TREE</text>
+      <rect x="280" y="6" width="50" height="20" rx="10" fill="#E0E7FF"/>
+      <text x="305" y="20" font-size="10" font-weight="600" fill="#4338CA" text-anchor="middle">3 keys</text>
+
+      <g font-size="13" transform="translate(16,56)">
+        <text fill="#475569">▾</text>
+        <text x="16" fill="#0F172A">{ </text>
+        <text x="32" fill="#A5B4FC">root</text>
+
+        <text x="0" y="26" fill="#475569">  ▾</text>
+        <text x="32" y="26" fill="#4F46E5">"user"</text>
+        <text x="76" y="26" fill="#0F172A">: {</text>
+
+        <text x="48" y="50" fill="#4F46E5">"id"</text>
+        <text x="80" y="50" fill="#0F172A">: </text>
+        <text x="96" y="50" fill="#10B981">42</text>
+
+        <text x="48" y="72" fill="#4F46E5">"name"</text>
+        <text x="96" y="72" fill="#0F172A">: </text>
+        <text x="110" y="72" fill="#F59E0B">"jin"</text>
+
+        <text x="48" y="94" fill="#4F46E5">"admin"</text>
+        <text x="106" y="94" fill="#0F172A">: </text>
+        <text x="120" y="94" fill="#06B6D4">true</text>
+
+        <text x="32" y="116" fill="#0F172A">},</text>
+
+        <text x="0" y="142" fill="#475569">  ▾</text>
+        <text x="32" y="142" fill="#4F46E5">"tags"</text>
+        <text x="76" y="142" fill="#0F172A">: [</text>
+
+        <text x="48" y="164" fill="#F59E0B">"json",</text>
+        <text x="48" y="186" fill="#F59E0B">"format",</text>
+        <text x="48" y="208" fill="#F59E0B">"diff"</text>
+
+        <text x="32" y="230" fill="#0F172A">],</text>
+
+        <text x="16" y="252" fill="#0F172A">}</text>
+      </g>
+    </g>
+
+    <!-- raw / diff panel -->
+    <g transform="translate(412,118)">
+      <rect width="340" height="290" rx="10" fill="#0F172A" stroke="#1E293B"/>
+      <rect width="340" height="32" rx="10" fill="#1E293B"/>
+      <rect y="22" width="340" height="10" fill="#1E293B"/>
+      <text x="14" y="20" font-size="11" font-weight="700" fill="#94A3B8">DIFF</text>
+      <rect x="270" y="6" width="60" height="20" rx="10" fill="#1F2937"/>
+      <text x="300" y="20" font-size="10" font-weight="600" fill="#34D399" text-anchor="middle">+2 −1</text>
+
+      <g font-size="12" transform="translate(16,56)">
+        <text fill="#475569">  1</text>
+        <text x="32" fill="#94A3B8">{</text>
+
+        <rect x="-6" y="14" width="332" height="22" fill="#10B981" opacity="0.18"/>
+        <text x="0" y="30" fill="#34D399">+ 2</text>
+        <text x="32" y="30" fill="#A7F3D0">  "id": 42,</text>
+
+        <rect x="-6" y="36" width="332" height="22" fill="#EF4444" opacity="0.18"/>
+        <text x="0" y="52" fill="#FCA5A5">- 3</text>
+        <text x="32" y="52" fill="#FECACA">  "id": "42",</text>
+
+        <text x="0" y="74" fill="#475569">  4</text>
+        <text x="32" y="74" fill="#E2E8F0">  "name": "jin",</text>
+
+        <rect x="-6" y="80" width="332" height="22" fill="#10B981" opacity="0.18"/>
+        <text x="0" y="96" fill="#34D399">+ 5</text>
+        <text x="32" y="96" fill="#A7F3D0">  "admin": true,</text>
+
+        <text x="0" y="118" fill="#475569">  6</text>
+        <text x="32" y="118" fill="#E2E8F0">  "tags": [</text>
+
+        <text x="0" y="140" fill="#475569">  7</text>
+        <text x="32" y="140" fill="#FCD34D">    "json",</text>
+
+        <text x="0" y="162" fill="#475569">  8</text>
+        <text x="32" y="162" fill="#FCD34D">    "format",</text>
+
+        <text x="0" y="184" fill="#475569">  9</text>
+        <text x="32" y="184" fill="#FCD34D">    "diff"</text>
+
+        <text x="0" y="206" fill="#475569"> 10</text>
+        <text x="32" y="206" fill="#E2E8F0">  ]</text>
+
+        <text x="0" y="228" fill="#475569"> 11</text>
+        <text x="32" y="228" fill="#94A3B8">}</text>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -186,6 +186,14 @@ describe("solutionCreateSchema", () => {
     expect(result.success).toBe(true);
   });
 
+  it("thumbnailUrl 이 /seed/ 로 시작하면 success 다 (시드 정적 자산)", () => {
+    const result = solutionCreateSchema.safeParse({
+      ...validBase,
+      thumbnailUrl: "/seed/3d-planner.svg",
+    });
+    expect(result.success).toBe(true);
+  });
+
   it("thumbnailUrl 이 빈 문자열이면 null 로 transform 된다", () => {
     const result = solutionCreateSchema.safeParse({
       ...validBase,
@@ -201,7 +209,7 @@ describe("solutionCreateSchema", () => {
     }
   });
 
-  it("thumbnailUrl 이 /uploads/ 로 시작하지 않는 상대경로면 fail 이다", () => {
+  it("thumbnailUrl 이 /uploads/ 또는 /seed/ 가 아닌 상대경로면 fail 이다", () => {
     const result = solutionCreateSchema.safeParse({
       ...validBase,
       thumbnailUrl: "/images/thumb.png",

@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="Diagram Studio — 다이어그램 에디터">
+  <defs>
+    <linearGradient id="bgDiag" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <pattern id="dotgrid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="#334155"/>
+    </pattern>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#A5B4FC"/>
+    </marker>
+  </defs>
+  <rect width="800" height="450" fill="url(#bgDiag)"/>
+  <rect width="800" height="450" fill="url(#dotgrid)" opacity="0.4"/>
+
+  <!-- title -->
+  <g font-family="Pretendard, system-ui, sans-serif" fill="#F1F5F9">
+    <text x="48" y="58" font-size="22" font-weight="700">Diagram Studio</text>
+    <text x="48" y="82" font-size="13" fill="#94A3B8">Mermaid 호환 · 실시간 미리보기 · git diff 친화</text>
+  </g>
+
+  <!-- nodes -->
+  <g font-family="Pretendard, system-ui, sans-serif">
+    <!-- Start -->
+    <g>
+      <ellipse cx="180" cy="220" rx="60" ry="28" fill="#1E293B" stroke="#4F46E5" stroke-width="2"/>
+      <text x="180" y="225" font-size="13" font-weight="600" fill="#E0E7FF" text-anchor="middle">요청</text>
+    </g>
+
+    <!-- Process 1 -->
+    <g>
+      <rect x="320" y="160" width="140" height="56" rx="8" fill="#1E293B" stroke="#6366F1" stroke-width="2"/>
+      <text x="390" y="184" font-size="12" font-weight="600" fill="#E0E7FF" text-anchor="middle">검증</text>
+      <text x="390" y="202" font-size="10" fill="#94A3B8" text-anchor="middle">Zod schema</text>
+    </g>
+
+    <!-- Decision -->
+    <g>
+      <polygon points="540,190 620,160 700,190 620,220" fill="#1E293B" stroke="#F59E0B" stroke-width="2"/>
+      <text x="620" y="195" font-size="12" font-weight="600" fill="#FEF3C7" text-anchor="middle">통과?</text>
+    </g>
+
+    <!-- Process 2 (success) -->
+    <g>
+      <rect x="320" y="280" width="140" height="56" rx="8" fill="#1E293B" stroke="#10B981" stroke-width="2"/>
+      <text x="390" y="304" font-size="12" font-weight="600" fill="#D1FAE5" text-anchor="middle">DB 저장</text>
+      <text x="390" y="322" font-size="10" fill="#94A3B8" text-anchor="middle">Prisma</text>
+    </g>
+
+    <!-- End -->
+    <g>
+      <ellipse cx="620" cy="320" rx="60" ry="28" fill="#1E293B" stroke="#10B981" stroke-width="2"/>
+      <text x="620" y="325" font-size="13" font-weight="600" fill="#D1FAE5" text-anchor="middle">201 응답</text>
+    </g>
+
+    <!-- Process 3 (fail) -->
+    <g>
+      <rect x="540" y="280" width="0" height="0"/>
+    </g>
+  </g>
+
+  <!-- arrows -->
+  <g stroke="#A5B4FC" stroke-width="2" fill="none">
+    <path d="M 240 220 L 318 188" marker-end="url(#arrow)"/>
+    <path d="M 462 188 L 540 190" marker-end="url(#arrow)"/>
+    <path d="M 620 222 L 620 280" marker-end="url(#arrow)" stroke-dasharray="4 4"/>
+  </g>
+  <g stroke="#10B981" stroke-width="2" fill="none">
+    <path d="M 600 218 L 460 305" marker-end="url(#arrow)"/>
+    <path d="M 462 308 L 558 320" marker-end="url(#arrow)"/>
+  </g>
+
+  <!-- labels on edges -->
+  <g font-family="monospace" font-size="11" fill="#94A3B8">
+    <text x="278" y="200">POST</text>
+    <text x="488" y="180">parse</text>
+    <text x="498" y="262" fill="#10B981">yes</text>
+    <text x="630" y="252" fill="#F59E0B">no → 400</text>
+  </g>
+</svg>

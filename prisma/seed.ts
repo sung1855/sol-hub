@@ -55,7 +55,7 @@ scene.add({ type: "desk", w: 1400, d: 700, h: 720 });
 > 인테리어·사무실 레이아웃·매장 디스플레이 기획에 활용되고 있습니다.
 
 자세한 데모는 [공식 문서](https://github.com/example/3d-planner)에서 확인하세요.`,
-      thumbnailUrl: "https://picsum.photos/seed/3d-planner/800/450",
+      thumbnailUrl: "/seed/3d-planner.svg",
       externalUrl: "https://github.com/example/3d-planner",
       tags: ["3d", "threejs", "planner", "interactive"],
       published: true,
@@ -84,7 +84,7 @@ scene.add({ type: "desk", w: 1400, d: 700, h: 720 });
 | \`←\` / \`→\` | 좌우 컬럼 이동 |
 
 > "도구가 도구보다 먼저 보이지 말 것" — 디자인 원칙.`,
-      thumbnailUrl: "https://picsum.photos/seed/kanban-lite/800/450",
+      thumbnailUrl: "/seed/kanban-lite.svg",
       externalUrl: "https://github.com/example/kanban-lite",
       tags: ["kanban", "react", "dnd", "productivity"],
       published: true,
@@ -113,7 +113,7 @@ sequenceDiagram
 \`\`\`
 
 > 코드로 그리는 다이어그램은 git diff로 변경 내역을 추적할 수 있어 팀 협업에 유리합니다.`,
-      thumbnailUrl: "https://picsum.photos/seed/diagram-studio/800/450",
+      thumbnailUrl: "/seed/diagram-studio.svg",
       externalUrl: "https://github.com/example/diagram-studio",
       tags: ["diagram", "mermaid", "erd", "flowchart"],
       published: true,
@@ -141,7 +141,7 @@ sequenceDiagram
 \`\`\`
 
 > 사내 코드 리뷰에서 정규식 검증 시간을 80% 이상 단축했습니다.`,
-      thumbnailUrl: "https://picsum.photos/seed/regex-tester/800/450",
+      thumbnailUrl: "/seed/regex-tester.svg",
       externalUrl: "https://github.com/example/regex-tester",
       tags: ["regex", "developer-tools", "playground", "javascript"],
       published: true,
@@ -174,7 +174,7 @@ curl -s https://api.example.com/users | json-formatter --sort
 | Diff | \`Ctrl+D\` | 두 페이로드 비교 |
 
 > 모든 데이터는 브라우저 안에서만 처리됩니다 — 서버로 절대 전송하지 않습니다.`,
-      thumbnailUrl: "https://picsum.photos/seed/json-formatter/800/450",
+      thumbnailUrl: "/seed/json-formatter.svg",
       externalUrl: "https://github.com/example/json-formatter",
       tags: ["json", "developer-tools", "formatter", "diff"],
       published: true,

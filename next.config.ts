@@ -68,11 +68,13 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
-    // remotePatterns 화이트리스트 — next/image가 외부 도메인을 최적화하려면 명시 필요
+    // 시드 자산이 SVG라 next/image가 처리하려면 명시 허용 필요.
+    // 자체 작성한 정적 자산이라 신뢰 가능 — 외부 사용자 SVG 업로드는 별도 정책(SECURITY_NOTES §5에서 SVG 차단).
+    dangerouslyAllowSVG: true,
+    // SVG 렌더 시 인라인 스크립트 차단 — 외부에서 주입될 가능성 0이지만 defense in depth
+    contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
+    // 외부 도메인은 ADR 후 명시적 화이트리스트 추가
     remotePatterns: [
-      // 시드 샘플 썸네일 호스트 (picsum). 도메인 정책 ADR 전 임시 허용 — 운영 전 S3/CDN으로 교체
-      { protocol: "https", hostname: "picsum.photos" },
-      { protocol: "https", hostname: "fastly.picsum.photos" },
       // 개발 전용 — 로컬 dev 서버의 /uploads/* (WARN-3)
       ...(isDev
         ? [

@@ -5,13 +5,14 @@ import { z } from "zod";
 // slug 규칙: 영어 소문자, 숫자, 하이픈만. 양 끝 하이픈 금지, 연속 하이픈 금지
 const slugRegex = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-// thumbnailUrl: 절대 URL(https?://) 또는 자체 /uploads/ 경로만 허용
+// thumbnailUrl: 절대 URL(https?://) 또는 자체 /uploads/ / /seed/ 경로만 허용
 // 빈 문자열은 null로 변환하여 처리
+// /seed/ 는 시드 정적 자산 전용 (public/seed/*.svg)
 const thumbnailUrlSchema = z
   .string()
   .regex(
-    /^(https?:\/\/|\/uploads\/)/,
-    "썸네일 URL은 https:// 또는 /uploads/ 로 시작해야 합니다."
+    /^(https?:\/\/|\/uploads\/|\/seed\/)/,
+    "썸네일 URL은 https://, /uploads/ 또는 /seed/ 로 시작해야 합니다."
   )
   .max(500)
   .nullable()
