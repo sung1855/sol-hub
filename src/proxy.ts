@@ -1,5 +1,7 @@
-// src/middleware.ts
+// src/proxy.ts
 // 관리자 인증 가드 + rate limit — SECURITY_NOTES §2, §3
+// Next.js 16: middleware 파일 명 → proxy 로 deprecation. 동작·시그니처 동일,
+// export 함수명은 호환을 위해 한쪽으로 통일 가능. 본 프로젝트는 'proxy'로 통일.
 // 공동 소유: backend + security (변경 전 security에 알림)
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
@@ -69,7 +71,7 @@ function getIp(req: NextRequest): string {
   );
 }
 
-export async function middleware(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const ip = getIp(req);
 
