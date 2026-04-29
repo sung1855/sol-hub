@@ -12,15 +12,12 @@ vi.mock("@/lib/auth", () => ({
   auth: vi.fn().mockResolvedValue(null),
 }));
 
-// ─── node:fs/promises mock ───────────────────────────────────
-vi.mock("node:fs/promises", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:fs/promises")>();
-  return {
-    ...actual,
-    mkdir: vi.fn().mockResolvedValue(undefined),
-    writeFile: vi.fn().mockResolvedValue(undefined),
-  };
-});
+// ─── storage mock (ADR-0015) ─────────────────────────────────
+// 직접 fs.writeFile 대신 getImageStorage().put()을 사용하므로 storage를 mock
+const mockPut = vi.fn();
+vi.mock("@/lib/storage", () => ({
+  getImageStorage: vi.fn(() => ({ put: mockPut })),
+}));
 
 // ─── file-type mock ──────────────────────────────────────────
 // 핸들러가 dynamic import("file-type") 사용 — vi.mock 으로 정적 교체
@@ -71,6 +68,13 @@ function makeRequestWithContentLength(contentLength: number): NextRequest {
 describe("POST /api/uploads", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // 기본 put mock: StoredImage 형식으로 응답
+    mockPut.mockResolvedValue({
+      url: "/uploads/00000000-0000-0000-0000-000000000000.png",
+      key: "00000000-0000-0000-0000-000000000000.png",
+      mime: "image/png",
+      size: 8,
+    });
   });
 
   // ─── 인증 ───────────────────────────────────────────────────
@@ -175,6 +179,13 @@ describe("POST /api/uploads", () => {
 
     // PNG 감지 결과 mock
     mockFileTypeFromBuffer.mockResolvedValue({ mime: "image/png", ext: "png" });
+    // storage.put이 UUID url을 반환하도록 mock
+    mockPut.mockResolvedValue({
+      url: "/uploads/550e8400-e29b-41d4-a716-446655440000.png",
+      key: "550e8400-e29b-41d4-a716-446655440000.png",
+      mime: "image/png",
+      size: 8,
+    });
 
     const pngFile = new File([PNG_MAGIC], "photo.png", { type: "image/png" });
     const req = makeUploadRequest(pngFile);
@@ -195,6 +206,13 @@ describe("POST /api/uploads", () => {
     mockAdminSession();
 
     mockFileTypeFromBuffer.mockResolvedValue({ mime: "image/jpeg", ext: "jpg" });
+    // storage.put이 jpg url을 반환하도록 mock
+    mockPut.mockResolvedValue({
+      url: "/uploads/550e8400-e29b-41d4-a716-446655440001.jpg",
+      key: "550e8400-e29b-41d4-a716-446655440001.jpg",
+      mime: "image/jpeg",
+      size: 4,
+    });
 
     // JPEG magic bytes: 0xFF 0xD8 0xFF
     const jpgFile = new File(
@@ -211,5 +229,29 @@ describe("POST /api/uploads", () => {
     expect(body.data.url).toMatch(
       /^\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$/
     );
+  });
+
+  // ─── storage.put 호출 검증 ──────────────────────────────────
+  it("정상 업로드 시 getImageStorage().put이 올바른 인자로 호출된다", async () => {
+    mockAdminSession();
+    mockFileTypeFromBuffer.mockResolvedValue({ mime: "image/png", ext: "png" });
+    mockPut.mockResolvedValue({
+      url: "/uploads/abc.png",
+      key: "abc.png",
+      mime: "image/png",
+      size: 8,
+    });
+
+    const pngFile = new File([PNG_MAGIC], "photo.png", { type: "image/png" });
+    const req = makeUploadRequest(pngFile);
+
+    await POST(req);
+
+    // put이 1회 호출되고 mime/ext가 올바른지 확인
+    expect(mockPut).toHaveBeenCalledTimes(1);
+    const callArg = mockPut.mock.calls[0][0] as { buffer: Buffer; mime: string; ext: string };
+    expect(callArg.mime).toBe("image/png");
+    expect(callArg.ext).toBe("png");
+    expect(Buffer.isBuffer(callArg.buffer)).toBe(true);
   });
 });

@@ -1,11 +1,10 @@
 // src/app/api/uploads/route.ts
 // POST /api/uploads — 썸네일 이미지 업로드 (관리자 전용)
 // SECURITY_NOTES §5: MIME 화이트리스트, magic bytes 검증, 2MB 제한, UUID 파일명, jail check
+// ADR-0015: 직접 writeFile 대신 getImageStorage().put() 사용
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import path from "node:path";
-import { mkdir, writeFile } from "node:fs/promises";
-import crypto from "node:crypto";
+import { getImageStorage } from "@/lib/storage";
 
 // Edge에서는 file-type 및 fs 모듈 사용 불가 — Node.js 런타임 강제 지정
 export const runtime = "nodejs";
@@ -102,33 +101,15 @@ export async function POST(req: NextRequest) {
   // 확장자 결정 (MIME 기반 — 클라이언트 제공 확장자 무시)
   const ext = ALLOWED_EXT.get(detected.mime)!;
 
-  // UUID 파일명 생성 (SECURITY_NOTES §5 — 예측 불가 정규화 파일명)
-  const filename = `${crypto.randomUUID()}.${ext}`;
-
-  const uploadsDir = path.join(process.cwd(), "public", "uploads");
-  const filePath = path.join(uploadsDir, filename);
-
-  // Jail check — 정규화 후 uploads 디렉터리 안인지 확인 (SECURITY_NOTES §5 path traversal 방지)
-  const resolvedPath = path.resolve(filePath);
-  const resolvedDir = path.resolve(uploadsDir);
-  if (!resolvedPath.startsWith(resolvedDir + path.sep)) {
-    // 정상 UUID 파일명에서는 발생하지 않지만, 방어적 코딩
-    return NextResponse.json(
-      { error: { code: "invalid_path", message: "잘못된 경로입니다." } },
-      { status: 400 }
-    );
-  }
-
-  // uploads 디렉터리 없으면 자동 생성
-  await mkdir(uploadsDir, { recursive: true });
-  await writeFile(filePath, buffer);
-
-  const url = `/uploads/${filename}`;
+  // ADR-0015: getImageStorage().put()으로 저장 위임
+  // 어댑터는 신뢰된 입력만 받음 — MIME/크기/magic bytes 검증은 이미 완료됨
+  const storage = getImageStorage();
+  const stored = await storage.put({ buffer, mime: detected.mime, ext });
 
   // 감사 로그 (SECURITY_NOTES §7.3) — 파일 내용 절대 로깅 금지
   console.log(
-    `[audit] ${new Date().toISOString()} upload adminId=${session.user.id} mime=${detected.mime} size=${file.size} url=${url}`
+    `[audit] ${new Date().toISOString()} upload adminId=${session.user.id} mime=${detected.mime} size=${file.size} key=${stored.key} url=${stored.url}`
   );
 
-  return NextResponse.json({ data: { url } }, { status: 201 });
+  return NextResponse.json({ data: { url: stored.url } }, { status: 201 });
 }
