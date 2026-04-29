@@ -115,7 +115,7 @@ pnpm start                               # 또는 PaaS의 자동 재시작
 - [ ] 시드 admin 비밀번호 즉시 변경 (운영 첫 배포 시)
 - [ ] 운영 DB 사용자는 최소 권한 (수퍼유저 `postgres` 사용 금지 — SECURITY_NOTES §4.5)
 - [ ] `public/uploads/` 영속 저장 확보 또는 S3 전환 계획 명시 (PaaS 환경 한정)
-- [ ] 데모 시드 자산 라이센스 정리 — `public/seed/nspace.jpg`는 nspace24.com 메인 이미지의 정적 사본. 사용 허가 / 자체 자산 교체 / 시드 카드 제거 중 택일 (prisma/seed.ts 주석 참조)
+- [x] 데모 시드 자산 라이센스 — 모든 시드 썸네일이 자체 작성 SVG (`public/seed/*.svg`). 외부 자산 의존성 없음. 실제 제품 이미지로 교체 시 사용 허가 확보 후 진행
 
 ---
 

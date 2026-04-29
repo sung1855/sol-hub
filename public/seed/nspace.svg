@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="NSPACE — 도면 클라우드 협업 플랫폼">
+  <defs>
+    <linearGradient id="bgNspace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+    <pattern id="bp-grid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#3B82F6" stroke-width="0.4" opacity="0.5"/>
+    </pattern>
+    <pattern id="bp-grid-major" width="100" height="100" patternUnits="userSpaceOnUse">
+      <rect width="100" height="100" fill="url(#bp-grid)"/>
+      <path d="M 100 0 L 0 0 0 100" fill="none" stroke="#3B82F6" stroke-width="0.8" opacity="0.7"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="450" fill="url(#bgNspace)"/>
+  <rect width="800" height="450" fill="url(#bp-grid-major)"/>
+
+  <!-- floor plan blueprint -->
+  <g transform="translate(64,140)" stroke="#60A5FA" stroke-width="2" fill="none">
+    <!-- outer wall -->
+    <rect x="0" y="0" width="380" height="240" stroke-width="3"/>
+
+    <!-- inner partitions -->
+    <line x1="0" y1="100" x2="220" y2="100"/>
+    <line x1="220" y1="0" x2="220" y2="180"/>
+    <line x1="220" y1="180" x2="380" y2="180"/>
+
+    <!-- doors (arc) -->
+    <path d="M 80 100 A 20 20 0 0 1 80 80" stroke-width="1.5"/>
+    <line x1="80" y1="100" x2="100" y2="100" stroke-width="1.5"/>
+    <path d="M 220 140 A 20 20 0 0 1 240 140" stroke-width="1.5"/>
+    <line x1="220" y1="140" x2="220" y2="120" stroke-width="1.5"/>
+
+    <!-- window mark -->
+    <line x1="40" y1="0" x2="100" y2="0" stroke="#93C5FD" stroke-width="6" stroke-linecap="square"/>
+    <line x1="40" y1="0" x2="100" y2="0" stroke="#0F172A" stroke-width="2"/>
+
+    <!-- furniture: desk + chair -->
+    <rect x="20" y="30" width="80" height="36" stroke="#A5B4FC"/>
+    <circle cx="60" cy="80" r="10" stroke="#A5B4FC"/>
+    <!-- bed -->
+    <rect x="240" y="20" width="120" height="60" stroke="#A5B4FC"/>
+    <line x1="240" y1="40" x2="360" y2="40" stroke="#A5B4FC" stroke-width="1"/>
+
+    <!-- dimension lines (top) -->
+    <g stroke="#F59E0B" stroke-width="1">
+      <line x1="0" y1="-22" x2="220" y2="-22"/>
+      <line x1="0" y1="-26" x2="0" y2="-18"/>
+      <line x1="220" y1="-26" x2="220" y2="-18"/>
+      <line x1="220" y1="-22" x2="380" y2="-22"/>
+      <line x1="380" y1="-26" x2="380" y2="-18"/>
+    </g>
+    <g fill="#F59E0B" font-family="monospace" font-size="11" stroke="none">
+      <text x="100" y="-26">5,400</text>
+      <text x="290" y="-26">3,900</text>
+    </g>
+
+    <!-- issue pin (annotation) -->
+    <g>
+      <circle cx="160" cy="60" r="11" fill="#EF4444" stroke="#FECACA" stroke-width="2"/>
+      <text x="160" y="64" font-family="Pretendard, system-ui, sans-serif" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle" stroke="none">!</text>
+    </g>
+    <g>
+      <circle cx="300" cy="200" r="11" fill="#10B981" stroke="#A7F3D0" stroke-width="2"/>
+      <text x="300" y="204" font-family="Pretendard, system-ui, sans-serif" font-size="11" font-weight="700" fill="#FFFFFF" text-anchor="middle" stroke="none">✓</text>
+    </g>
+  </g>
+
+  <!-- title -->
+  <g font-family="Pretendard, system-ui, sans-serif" fill="#F1F5F9">
+    <text x="48" y="62" font-size="22" font-weight="700">NSPACE</text>
+    <text x="48" y="86" font-size="13" fill="#94A3B8">도면 특화 클라우드 협업 · 프로젝트 · 이슈 · N-스크린</text>
+  </g>
+
+  <!-- right side info card -->
+  <g transform="translate(500,140)" font-family="Pretendard, system-ui, sans-serif">
+    <rect width="240" height="240" rx="10" fill="#1E293B" stroke="#334155"/>
+
+    <!-- cloud header -->
+    <g transform="translate(16,20)">
+      <path d="M 18 16 a 12 12 0 0 1 24 0 a 10 10 0 0 1 0 20 h -28 a 10 10 0 0 1 4 -20" fill="none" stroke="#60A5FA" stroke-width="2"/>
+      <text x="60" y="26" font-size="13" font-weight="700" fill="#E0E7FF">Project · 24-A</text>
+      <text x="60" y="42" font-size="10" fill="#94A3B8">cloud · v.18</text>
+    </g>
+
+    <!-- versions -->
+    <g transform="translate(16,80)" font-family="monospace" font-size="11">
+      <text fill="#94A3B8">v18</text>
+      <text x="36" fill="#E2E8F0">drawing-A.dwg</text>
+      <rect x="180" y="-10" width="44" height="14" rx="7" fill="#10B981" opacity="0.25"/>
+      <text x="202" y="0" fill="#34D399" text-anchor="middle">latest</text>
+    </g>
+    <g transform="translate(16,104)" font-family="monospace" font-size="11" opacity="0.7">
+      <text fill="#94A3B8">v17</text>
+      <text x="36" fill="#94A3B8">drawing-A.dwg</text>
+    </g>
+    <g transform="translate(16,128)" font-family="monospace" font-size="11" opacity="0.5">
+      <text fill="#94A3B8">v16</text>
+      <text x="36" fill="#94A3B8">drawing-A.dwg</text>
+    </g>
+
+    <!-- divider -->
+    <line x1="16" y1="148" x2="224" y2="148" stroke="#334155" stroke-width="1"/>
+
+    <!-- members -->
+    <g transform="translate(16,170)">
+      <text font-size="11" fill="#94A3B8">members</text>
+      <circle cx="0" cy="22" r="10" fill="#4F46E5"/>
+      <text x="0" y="26" font-size="10" font-weight="700" fill="#FFFFFF" text-anchor="middle">J</text>
+      <circle cx="22" cy="22" r="10" fill="#10B981"/>
+      <text x="22" y="26" font-size="10" font-weight="700" fill="#FFFFFF" text-anchor="middle">S</text>
+      <circle cx="44" cy="22" r="10" fill="#F59E0B"/>
+      <text x="44" y="26" font-size="10" font-weight="700" fill="#FFFFFF" text-anchor="middle">M</text>
+      <circle cx="66" cy="22" r="10" fill="#475569"/>
+      <text x="66" y="26" font-size="10" font-weight="700" fill="#FFFFFF" text-anchor="middle">+5</text>
+    </g>
+
+    <!-- bell -->
+    <g transform="translate(180,182)">
+      <path d="M 0 14 a 12 12 0 0 1 24 0 v 6 l 4 6 h -32 l 4 -6 z" fill="none" stroke="#FCD34D" stroke-width="1.5"/>
+      <circle cx="22" cy="2" r="6" fill="#EF4444"/>
+      <text x="22" y="6" font-size="9" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text>
+    </g>
+  </g>
+</svg>

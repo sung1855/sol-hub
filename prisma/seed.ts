@@ -179,13 +179,10 @@ curl -s https://api.example.com/users | json-formatter --sort
       tags: ["json", "developer-tools", "formatter", "diff"],
       published: true,
     },
-    // ⚠ NSPACE 카드의 thumbnail(/seed/nspace.jpg)은 nspace24.com의 메인 슬라이드
-    //   이미지를 다운받아 정적으로 포함한 상태(2026-04-29 시점). 데모 목적의
-    //   샘플 데이터이며, 운영 배포 전 다음 중 하나로 처리해야 함:
-    //     1) NSPACE 운영자에게 사용 허가를 받고 출처 명시
-    //     2) 자체 작성 일러스트(이전 버전 nspace.svg 참조)로 교체
-    //     3) 시드에서 NSPACE 카드 자체 제거
-    //   라이센스 미확인 상태로 운영 배포 금지. 관련 TODO는 docs/DEPLOY.md §6 체크리스트.
+    // NSPACE 카드의 thumbnail은 자체 작성 SVG 일러스트(/seed/nspace.svg)를 사용한다.
+    // 라이센스 안전 — 외부 사이트 자산 의존성 없음.
+    // 만약 NSPACE 운영자로부터 실제 제품 이미지 사용 허가를 받으면 nspace.jpg 등으로
+    // 교체 가능 (이전 버전: git history c800290 참조).
     {
       slug: "nspace",
       title: "NSPACE",
@@ -212,7 +209,7 @@ curl -s https://api.example.com/users | json-formatter --sort
 - 이메일 \`nspace@nspace24.com\`
 
 > "도면이 자료실 안에 갇히지 않고 협업의 중심이 되도록" — 서비스 핵심 가치.`,
-      thumbnailUrl: "/seed/nspace.jpg",
+      thumbnailUrl: "/seed/nspace.svg",
       externalUrl: "https://nspace24.com/",
       tags: ["도면", "클라우드협업", "건축", "보안", "n-screen"],
       published: true,
