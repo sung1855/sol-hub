@@ -55,6 +55,9 @@ const productionOnlyHeaders = isProd
   : [];
 
 const nextConfig: NextConfig = {
+  // dev 모드 좌측 하단 indicator(이슈/빌드 상태) 비활성.
+  // 실제 console 에러는 브라우저 DevTools 콘솔에 그대로 출력됨.
+  devIndicators: false,
   async headers() {
     return [
       {
