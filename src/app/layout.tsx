@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import "./globals.css";
@@ -8,11 +9,15 @@ export const metadata: Metadata = {
   description: "다양한 웹 프로젝트 솔루션을 한 자리에",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // proxy.ts에서 요청별로 생성한 nonce를 x-nonce 헤더로 수신 — ADR-0016
+  const headerStore = await headers();
+  const nonce = headerStore.get("x-nonce") ?? undefined;
+
   return (
     <html lang="ko" suppressHydrationWarning>
       <head>
@@ -23,8 +28,10 @@ export default function RootLayout({
         />
         {/* FOUC 방지 인라인 스크립트 — 브라우저 파싱 즉시 실행하여 dark 클래스 선결정 (DESIGN_SYSTEM §1.3, ADR-0013).
             <head> 안에 둬야 HTML 표준(<script>는 <html>의 직접 자식 불가)과 hydration 규칙 모두 충족.
-            dangerouslySetInnerHTML: 정적 문자열이므로 XSS 위험 없음 (SECURITY_NOTES와 충돌 없음). */}
+            dangerouslySetInnerHTML: 정적 문자열이므로 XSS 위험 없음 (SECURITY_NOTES와 충돌 없음).
+            nonce: proxy.ts가 생성한 요청별 nonce — CSP script-src 'nonce-...' 허용 (ADR-0016). */}
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem('sol-hub-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`,
           }}

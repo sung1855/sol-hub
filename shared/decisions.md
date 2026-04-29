@@ -348,7 +348,7 @@ form-action 'self';
 object-src 'none';
 ```
 
-- **`'unsafe-inline'` (script/style)**: M1 단계에서 Next.js가 hydration용 인라인 스크립트와 shadcn 인라인 스타일을 사용하므로 잠정 허용. M2에서 nonce 방식 도입을 별도 ADR로 평가.
+- **`'unsafe-inline'` (script/style)**: M1 단계에서 Next.js가 hydration용 인라인 스크립트와 shadcn 인라인 스타일을 사용하므로 잠정 허용. M2에서 nonce 방식 도입을 별도 ADR로 평가. → **ADR-0016으로 클로즈** (script-src nonce 전환 완료; style-src unsafe-inline은 ADR-0016 §한계로 유지).
 - **`img-src ... https:`**: 외부 썸네일을 허용해야 하기 때문에 https 전체 허용. 도메인 화이트리스트로 좁히는 것은 도메인 정책 ADR과 동시 처리.
 - **`frame-ancestors 'none'`**: `X-Frame-Options: DENY`와 동일 효과 — Clickjacking 차단.
 - **`object-src 'none'`**: 플러그인 콘텐츠 완전 차단.
@@ -513,6 +513,54 @@ images: {
 
 - 시드 자산이 PNG/WebP로 전환되어 SVG 경로가 사라지면 본 플래그 제거 후 `dangerouslyAllowSVG: false`로 복귀.
 - 사용자 업로드 SVG 허용이 요구사항에 추가되면 본 ADR을 Superseded 처리하고 sanitize 파이프라인(예: `svgo` strict + `dompurify` SVG 모드) 도입을 별도 ADR로 평가.
+
+---
+
+## ADR-0016 — CSP nonce 채택 (script-src `'unsafe-inline'` 제거)
+
+- **일자**: 2026-04-24
+- **상태**: Accepted
+- **참여**: Orchestrator (지시), Backend (구현), Security (공동 소유 — proxy.ts / middleware)
+- **결정**: ADR-0011 §`'unsafe-inline'` 평가 항목을 클로즈한다. `script-src`의 `'unsafe-inline'`을 **요청별 nonce** 방식으로 교체하여 XSS 시 외부 스크립트 주입을 차단한다.
+
+### 주요 변경
+
+| 파일 | 변경 내용 |
+|---|---|
+| `src/proxy.ts` | `crypto.randomUUID()` 기반 32자 hex nonce 생성 → `x-nonce` 요청 헤더 전달 → 응답에 `Content-Security-Policy-Report-Only` 동적 부착 |
+| `next.config.ts` | `productionOnlyHeaders`에서 `Content-Security-Policy-Report-Only` 제거 (HSTS는 유지). CSP 책임이 proxy로 이동 |
+| `src/app/layout.tsx` | `headers()`로 `x-nonce` 읽어 FOUC 방지 인라인 `<script nonce={nonce}>` 에 부착 |
+| `shared/decisions.md` | ADR-0011 해당 항목에 "ADR-0016으로 클로즈" 인라인 메모 추가 |
+
+### CSP 정책 (nonce 적용 후)
+
+```
+default-src 'self';
+script-src 'self' 'nonce-<32자 hex>';
+style-src 'self' 'unsafe-inline';
+img-src 'self' data: blob: https:;
+font-src 'self' data:;
+connect-src 'self';
+frame-ancestors 'none';
+base-uri 'self';
+form-action 'self';
+object-src 'none';
+```
+
+### 한계 (수용)
+
+- **`style-src 'unsafe-inline'` 유지**: shadcn(Radix UI) 및 Tailwind v4의 인라인 스타일 빌드물이 많아 nonce 적용이 어려움. M3+ 이후 별도 ADR로 재평가.
+- Next.js 내장 hydration 스트리밍 스크립트는 nonce를 자동 전파하지 않을 수 있음. 위반은 Report-Only 모드에서 콘솔로 관찰하고 enforce 승격 시 보강.
+
+### 환경 분기
+
+- **dev**: CSP 헤더 미부착 (HMR 충돌 회피 — ADR-0011 정책 유지).
+- **prod**: `Content-Security-Policy-Report-Only` 동적 부착 (enforce 승격 전까지 Report-Only 유지).
+
+### 되돌릴 조건
+
+- nonce 헤더 전달이 Next.js 버전 업그레이드에서 깨지면 본 ADR을 Superseded 처리하고 `'strict-dynamic'` + hash 기반 정책으로 대체 평가.
+- enforce 승격 후 실 위반(hydration 스크립트 차단 등) 발생 시 nonce 적용 범위를 재조정.
 
 ---
 

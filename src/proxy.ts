@@ -8,6 +8,29 @@ import { getToken } from "next-auth/jwt";
 import { checkRateLimit } from "@/lib/rateLimit";
 
 // ──────────────────────────────────────────
+// CSP nonce 헬퍼 — ADR-0016
+// ──────────────────────────────────────────
+
+/**
+ * 요청별 nonce를 포함한 CSP 문자열을 생성한다.
+ * script-src는 nonce로 강화, style-src는 shadcn/Tailwind 인라인 스타일 호환을 위해 unsafe-inline 유지 (ADR-0016 §한계)
+ */
+function buildCspWithNonce(nonce: string): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}'`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+  ].join("; ");
+}
+
+// ──────────────────────────────────────────
 // rate limit 상수 (SECURITY_NOTES §3.2)
 // ──────────────────────────────────────────
 /** 로그인 시도: 10회 / 15분 */
@@ -76,11 +99,37 @@ export async function proxy(req: NextRequest) {
   const ip = getIp(req);
 
   // ────────────────────────────────────────
+  // nonce 생성 — ADR-0016
+  // 프로덕션에서만 CSP 헤더를 응답에 부착 (dev는 HMR과 충돌, ADR-0011 §환경 분기)
+  // ────────────────────────────────────────
+  const isProd = process.env.NODE_ENV === "production";
+  // 32자 hex nonce (UUID v4의 하이픈 제거)
+  const nonce = crypto.randomUUID().replace(/-/g, "");
+
+  // 요청 헤더에 nonce를 전달 — 서버 컴포넌트(layout.tsx)가 headers()로 읽음
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("x-nonce", nonce);
+
+  /**
+   * nonce + CSP를 실은 NextResponse를 생성하는 헬퍼.
+   * 인자로 받은 base 응답에 CSP 헤더를 주입한다.
+   */
+  function withCsp(res: NextResponse): NextResponse {
+    if (isProd) {
+      res.headers.set(
+        "Content-Security-Policy-Report-Only",
+        buildCspWithNonce(nonce)
+      );
+    }
+    return res;
+  }
+
+  // ────────────────────────────────────────
   // 1. /admin/login — rate limit 없이 통과 (로그인 폼 GET/POST 자유 접근)
   //    로그인 시도의 rate limit은 /api/auth/callback/credentials 경로에서 적용
   // ────────────────────────────────────────
   if (pathname === "/admin/login") {
-    return NextResponse.next();
+    return withCsp(NextResponse.next({ request: { headers: requestHeaders } }));
   }
 
   // ────────────────────────────────────────
@@ -94,14 +143,14 @@ export async function proxy(req: NextRequest) {
     if (!result.ok) {
       return tooManyRequests(result.resetMs, pathname, ip);
     }
-    return NextResponse.next();
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   // ────────────────────────────────────────
   // 3. /api/solutions/* GET — 공개 읽기, 통과
   // ────────────────────────────────────────
   if (pathname.startsWith("/api/solutions") && req.method === "GET") {
-    return NextResponse.next();
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   // ────────────────────────────────────────
@@ -125,7 +174,7 @@ export async function proxy(req: NextRequest) {
       return tooManyRequests(result.resetMs, pathname, ip);
     }
 
-    return NextResponse.next();
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   // ────────────────────────────────────────
@@ -147,7 +196,7 @@ export async function proxy(req: NextRequest) {
       return tooManyRequests(result.resetMs, pathname, ip);
     }
 
-    return NextResponse.next();
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   // ────────────────────────────────────────
@@ -168,7 +217,7 @@ export async function proxy(req: NextRequest) {
       return tooManyRequests(result.resetMs, pathname, ip);
     }
 
-    return NextResponse.next();
+    return NextResponse.next({ request: { headers: requestHeaders } });
   }
 
   // ────────────────────────────────────────
@@ -186,10 +235,10 @@ export async function proxy(req: NextRequest) {
       loginUrl.searchParams.set("callbackUrl", req.nextUrl.pathname);
       return NextResponse.redirect(loginUrl, 302);
     }
-    return NextResponse.next();
+    return withCsp(NextResponse.next({ request: { headers: requestHeaders } }));
   }
 
-  return NextResponse.next();
+  return withCsp(NextResponse.next({ request: { headers: requestHeaders } }));
 }
 
 // ──────────────────────────────────────────

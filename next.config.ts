@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 // 보안 헤더 — SECURITY_NOTES §8
 // HSTS: HTTPS 배포 환경에서만 활성 (§10.2) — 로컬에서 추가하지 않음
-// CSP: ADR-0011에서 Report-Only 모드로 결정
+// CSP: ADR-0016에서 nonce 방식으로 전환 — proxy.ts에서 동적으로 부착
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -17,32 +17,17 @@ const securityHeaders = [
 // 개발 환경 여부 — remotePatterns 환경 분기에 사용 (WARN-3)
 const isDev = process.env.NODE_ENV === "development";
 
-// 프로덕션 환경 여부 — ADR-0011 헤더 분기에 사용
+// 프로덕션 환경 여부 — HSTS 헤더 분기에 사용 (ADR-0011 / ADR-0016)
 const isProd = process.env.NODE_ENV === "production";
-
-// CSP Report-Only — ADR-0011 §CSP 정책
-// 운영 환경에서만 부착(dev는 HMR과 충돌). enforce 승격은 1주+ 모니터링 후
-const cspReportOnly = [
-  "default-src 'self'",
-  "img-src 'self' data: blob: https:",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "font-src 'self' data:",
-  "connect-src 'self'",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-].join("; ");
 
 // HSTS — ADR-0011: 프로덕션(HTTPS 가정)에서만 부착
 // SOLHUB_HSTS=0 으로 비활성 가능 (HTTPS 미보장 환경 회피용)
 const hstsEnabled = isProd && process.env.SOLHUB_HSTS !== "0";
 
-// 프로덕션 전용 헤더 배열 — CSP Report-Only + HSTS (ADR-0011)
+// 프로덕션 전용 헤더 배열 — HSTS만 (ADR-0011 / ADR-0016)
+// CSP는 ADR-0016으로 proxy.ts에서 요청별 nonce와 함께 동적으로 부착
 const productionOnlyHeaders = isProd
   ? [
-      { key: "Content-Security-Policy-Report-Only", value: cspReportOnly },
       ...(hstsEnabled
         ? [
             {
