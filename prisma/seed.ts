@@ -179,6 +179,13 @@ curl -s https://api.example.com/users | json-formatter --sort
       tags: ["json", "developer-tools", "formatter", "diff"],
       published: true,
     },
+    // ⚠ NSPACE 카드의 thumbnail(/seed/nspace.jpg)은 nspace24.com의 메인 슬라이드
+    //   이미지를 다운받아 정적으로 포함한 상태(2026-04-29 시점). 데모 목적의
+    //   샘플 데이터이며, 운영 배포 전 다음 중 하나로 처리해야 함:
+    //     1) NSPACE 운영자에게 사용 허가를 받고 출처 명시
+    //     2) 자체 작성 일러스트(이전 버전 nspace.svg 참조)로 교체
+    //     3) 시드에서 NSPACE 카드 자체 제거
+    //   라이센스 미확인 상태로 운영 배포 금지. 관련 TODO는 docs/DEPLOY.md §6 체크리스트.
     {
       slug: "nspace",
       title: "NSPACE",
