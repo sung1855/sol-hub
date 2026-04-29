@@ -23,13 +23,15 @@ test.describe("홈 페이지 스모크", () => {
     expect(title.length).toBeGreaterThan(0);
   });
 
-  test("시드 데이터 3건이 모두 카드로 표시된다", async ({ page }) => {
+  test("시드 데이터 5건이 모두 카드로 표시된다", async ({ page }) => {
     await page.goto("/");
 
-    // 시드된 3개 솔루션 타이틀이 화면에 모두 보여야 함
+    // 시드된 5개 솔루션 타이틀이 화면에 모두 보여야 함
     await expect(page.getByText("3D Planner")).toBeVisible();
     await expect(page.getByText("Kanban Lite")).toBeVisible();
     await expect(page.getByText("Diagram Studio")).toBeVisible();
+    await expect(page.getByText("Regex Tester")).toBeVisible();
+    await expect(page.getByText("JSON Formatter")).toBeVisible();
   });
 
   test("카드 클릭 시 상세 페이지로 이동하고 H1이 일치한다", async ({ page }) => {

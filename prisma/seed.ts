@@ -118,6 +118,67 @@ sequenceDiagram
       tags: ["diagram", "mermaid", "erd", "flowchart"],
       published: true,
     },
+    {
+      slug: "regex-tester",
+      title: "Regex Tester",
+      summary:
+        "정규식 패턴을 실시간으로 테스트하고 매치를 시각화. 자주 쓰는 패턴 라이브러리·치환 미리보기 내장.",
+      description: `**Regex Tester**는 정규식 패턴을 입력하면 매치 결과를 색상으로 강조해 보여주는 플레이그라운드입니다. JS / Python / Go 엔진별 차이도 한눈에 비교할 수 있습니다.
+
+## 핵심 기능
+
+- 매치 그룹 색상 하이라이트 + 캡처 그룹 트리 뷰
+- 치환(\`replace\`) 미리보기
+- 자주 쓰는 패턴 카탈로그(이메일, IP, URL, 한국 주민/사업자 번호 등)
+- 정규식 → 사람이 읽는 설명(자동 분해)
+- 공유 가능한 영구 URL
+
+## 기본 패턴 예시
+
+\`\`\`regex
+/^[a-z0-9]+(?:-[a-z0-9]+)*$/   # slug
+/^\\d{4}-\\d{2}-\\d{2}$/        # ISO date
+\`\`\`
+
+> 사내 코드 리뷰에서 정규식 검증 시간을 80% 이상 단축했습니다.`,
+      thumbnailUrl: "https://picsum.photos/seed/regex-tester/800/450",
+      externalUrl: "https://github.com/example/regex-tester",
+      tags: ["regex", "developer-tools", "playground", "javascript"],
+      published: true,
+    },
+    {
+      slug: "json-formatter",
+      title: "JSON Formatter",
+      summary:
+        "JSON 포맷·검증·압축·diff. 트리 뷰와 raw 뷰를 토글하며 100MB 이상의 대용량도 끊김 없이 처리.",
+      description: `**JSON Formatter**는 브라우저에서 동작하는 JSON 포맷터·검증기·diff 뷰어입니다. 모든 처리가 클라이언트에서 진행되어 민감한 페이로드도 외부로 전송되지 않습니다.
+
+## 기능
+
+- 들여쓰기 / 압축(minify) / 정렬(키 알파벳)
+- JSON Schema 검증과 에러 위치 표시
+- 두 JSON 간 시각적 diff (구조적 비교)
+- 대용량(100MB+) 가상 스크롤 트리 뷰
+- JSONPath / jq 표현식 검색
+
+## API 응답 다듬기 예시
+
+\`\`\`bash
+curl -s https://api.example.com/users | json-formatter --sort
+\`\`\`
+
+| 모드 | 단축키 | 용도 |
+|---|---|---|
+| Format | \`Ctrl+Shift+F\` | 보기 좋게 |
+| Minify | \`Ctrl+Shift+M\` | 전송용 압축 |
+| Diff | \`Ctrl+D\` | 두 페이로드 비교 |
+
+> 모든 데이터는 브라우저 안에서만 처리됩니다 — 서버로 절대 전송하지 않습니다.`,
+      thumbnailUrl: "https://picsum.photos/seed/json-formatter/800/450",
+      externalUrl: "https://github.com/example/json-formatter",
+      tags: ["json", "developer-tools", "formatter", "diff"],
+      published: true,
+    },
   ];
 
   for (const sol of solutions) {
@@ -131,7 +192,7 @@ sequenceDiagram
     console.log(`솔루션 upsert: ${result.slug} (${result.id})`);
   }
 
-  console.log("시드 완료: 관리자 1명, 솔루션 3건");
+  console.log(`시드 완료: 관리자 1명, 솔루션 ${solutions.length}건`);
 }
 
 main()
