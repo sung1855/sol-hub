@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { pretendard } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -19,13 +20,8 @@ export default async function RootLayout({
   const nonce = headerStore.get("x-nonce") ?? undefined;
 
   return (
-    <html lang="ko" suppressHydrationWarning>
+    <html lang="ko" suppressHydrationWarning className={pretendard.variable}>
       <head>
-        {/* Pretendard Variable CDN — DESIGN_SYSTEM §3.1 (next/font/local 대신 CDN으로 빠른 적용) */}
-        <link
-          rel="stylesheet"
-          href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
-        />
         {/* FOUC 방지 인라인 스크립트 — 브라우저 파싱 즉시 실행하여 dark 클래스 선결정 (DESIGN_SYSTEM §1.3, ADR-0013).
             <head> 안에 둬야 HTML 표준(<script>는 <html>의 직접 자식 불가)과 hydration 규칙 모두 충족.
             dangerouslySetInnerHTML: 정적 문자열이므로 XSS 위험 없음 (SECURITY_NOTES와 충돌 없음).
