@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { adminCreateSchema } from "@/lib/validators/admin";
+import { audit, logger } from "@/lib/logger";
 
 // ──────────────────────────────────────────
 // GET /api/admins — 관리자 목록
@@ -29,7 +30,7 @@ export async function GET() {
 
     return NextResponse.json({ data: admins }, { status: 200 });
   } catch (err) {
-    console.error("[GET /api/admins] error:", err);
+    logger.error({ err, op: "admins.list" }, "관리자 목록 조회 실패");
     return NextResponse.json(
       { error: { code: "internal_error", message: "서버 오류가 발생했습니다." } },
       { status: 500 }
@@ -89,9 +90,7 @@ export async function POST(req: NextRequest) {
 
     // 감사 로그 — targetEmail은 마스킹 처리 (SECURITY_NOTES §7.3)
     const maskedEmail = email.replace(/(.{2}).+(@.+)/, "$1***$2");
-    console.log(
-      `[audit] ${new Date().toISOString()} admin.create actorId=${session.user.id} targetEmail=${maskedEmail}`
-    );
+    audit("admin.create", { actorId: session.user.id, targetEmail: maskedEmail });
 
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (err: unknown) {
@@ -107,7 +106,7 @@ export async function POST(req: NextRequest) {
         { status: 409 }
       );
     }
-    console.error("[POST /api/admins]", err);
+    logger.error({ err, op: "admin.create" }, "관리자 생성 실패");
     return NextResponse.json(
       { error: { code: "internal_error", message: "서버 오류가 발생했습니다." } },
       { status: 500 }

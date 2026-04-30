@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { getImageStorage } from "@/lib/storage";
+import { audit } from "@/lib/logger";
 
 // Edge에서는 file-type 및 fs 모듈 사용 불가 — Node.js 런타임 강제 지정
 export const runtime = "nodejs";
@@ -107,9 +108,13 @@ export async function POST(req: NextRequest) {
   const stored = await storage.put({ buffer, mime: detected.mime, ext });
 
   // 감사 로그 (SECURITY_NOTES §7.3) — 파일 내용 절대 로깅 금지
-  console.log(
-    `[audit] ${new Date().toISOString()} upload adminId=${session.user.id} mime=${detected.mime} size=${file.size} key=${stored.key} url=${stored.url}`
-  );
+  audit("upload", {
+    adminId: session.user.id,
+    mime: detected.mime,
+    size: file.size,
+    key: stored.key,
+    url: stored.url,
+  });
 
   return NextResponse.json({ data: { url: stored.url } }, { status: 201 });
 }

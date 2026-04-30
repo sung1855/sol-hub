@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { adminPasswordChangeSchema } from "@/lib/validators/admin";
+import { audit, logger } from "@/lib/logger";
 
 // ──────────────────────────────────────────
 // PATCH /api/admins/[id] — 비밀번호 변경
@@ -72,16 +73,14 @@ export async function PATCH(
     });
 
     // 감사 로그 — 비밀번호/해시 미포함 (SECURITY_NOTES §7.3)
-    console.log(
-      `[audit] ${new Date().toISOString()} admin.password_change actorId=${session.user.id} targetId=${id}`
-    );
+    audit("admin.password_change", { actorId: session.user.id, targetId: id });
 
     return NextResponse.json(
       { data: { id: existing.id, email: existing.email } },
       { status: 200 }
     );
   } catch (err) {
-    console.error("[PATCH /api/admins/[id]]", err);
+    logger.error({ err, op: "admin.password_change" }, "비밀번호 변경 실패");
     return NextResponse.json(
       { error: { code: "internal_error", message: "서버 오류가 발생했습니다." } },
       { status: 500 }
@@ -131,14 +130,12 @@ export async function DELETE(
     await prisma.adminUser.delete({ where: { id } });
 
     // 감사 로그 — 비밀번호/해시 미포함 (SECURITY_NOTES §7.3)
-    console.log(
-      `[audit] ${new Date().toISOString()} admin.delete actorId=${session.user.id} targetId=${id}`
-    );
+    audit("admin.delete", { actorId: session.user.id, targetId: id });
 
     // 204 No Content
     return new NextResponse(null, { status: 204 });
   } catch (err) {
-    console.error("[DELETE /api/admins/[id]]", err);
+    logger.error({ err, op: "admin.delete" }, "관리자 삭제 실패");
     return NextResponse.json(
       { error: { code: "internal_error", message: "서버 오류가 발생했습니다." } },
       { status: 500 }

@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { solutionCreateSchema, solutionListQuerySchema } from "@/lib/validators/solution";
+import { audit, logger } from "@/lib/logger";
 
 export async function GET(req: NextRequest) {
   // URL 쿼리 파라미터 추출
@@ -90,7 +91,7 @@ export async function GET(req: NextRequest) {
     );
   } catch (err) {
     // 내부 에러는 로그에만 남기고 사용자에게 상세 노출 금지
-    console.error("[GET /api/solutions] error:", err);
+    logger.error({ err, op: "solutions.list" }, "솔루션 목록 조회 실패");
     return NextResponse.json(
       { error: { code: "internal_error", message: "서버 오류가 발생했습니다." } },
       { status: 500 }
@@ -158,9 +159,7 @@ export async function POST(req: NextRequest) {
   try {
     const created = await prisma.solution.create({ data: parsed.data });
     // 감사 로그 (SECURITY_NOTES §7.3) — 민감 정보 제외
-    console.log(
-      `[audit] ${new Date().toISOString()} solution.create adminId=${session.user.id} slug=${created.slug}`
-    );
+    audit("solution.create", { adminId: session.user.id, slug: created.slug });
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (err: unknown) {
     // Prisma unique 제약 위반 (slug 중복) → 409
@@ -175,7 +174,7 @@ export async function POST(req: NextRequest) {
         { status: 409 }
       );
     }
-    console.error("[POST /api/solutions]", err);
+    logger.error({ err, op: "solution.create" }, "솔루션 생성 실패");
     return NextResponse.json(
       { error: { code: "internal_error", message: "서버 오류가 발생했습니다." } },
       { status: 500 }

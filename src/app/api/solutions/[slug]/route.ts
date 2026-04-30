@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { solutionUpdateSchema } from "@/lib/validators/solution";
 import { deleteUploadFile } from "@/lib/uploadCleanup";
+import { audit, logger } from "@/lib/logger";
 
 // Next.js 16에서 동적 라우트 params는 Promise로 전달됨
 export async function GET(
@@ -35,7 +36,7 @@ export async function GET(
       },
     });
   } catch (err) {
-    console.error("[GET /api/solutions/[slug]] error:", err);
+    logger.error({ err, op: "solution.get" }, "솔루션 단일 조회 실패");
     return NextResponse.json(
       { error: { code: "internal_error", message: "서버 오류가 발생했습니다." } },
       { status: 500 }
@@ -138,15 +139,20 @@ export async function PATCH(
     });
 
     // 감사 로그 (SECURITY_NOTES §7.3) — 변경된 필드명만 기록, 슬러그 변경 사실 명시
-    const changedFields = Object.keys(parsed.data).join(",");
+    const changedFields = Object.keys(parsed.data);
     if (slugChanged) {
-      console.log(
-        `[audit] ${new Date().toISOString()} solution.update adminId=${session.user.id} oldSlug=${slug} newSlug=${newSlug} fields=${changedFields}`
-      );
+      audit("solution.update", {
+        adminId: session.user.id,
+        oldSlug: slug,
+        newSlug,
+        fields: changedFields,
+      });
     } else {
-      console.log(
-        `[audit] ${new Date().toISOString()} solution.update adminId=${session.user.id} slug=${slug} fields=${changedFields}`
-      );
+      audit("solution.update", {
+        adminId: session.user.id,
+        slug,
+        fields: changedFields,
+      });
     }
 
     // DB 업데이트 성공 후 옛 썸네일 파일 정리 (실패해도 응답 영향 없음)
@@ -168,7 +174,7 @@ export async function PATCH(
         { status: 409 }
       );
     }
-    console.error("[PATCH /api/solutions/[slug]]", err);
+    logger.error({ err, op: "solution.update" }, "솔루션 수정 실패");
     return NextResponse.json(
       { error: { code: "internal_error", message: "서버 오류가 발생했습니다." } },
       { status: 500 }
@@ -207,9 +213,7 @@ export async function DELETE(
   try {
     await prisma.solution.delete({ where: { slug } });
     // 감사 로그 (SECURITY_NOTES §7.3)
-    console.log(
-      `[audit] ${new Date().toISOString()} solution.delete adminId=${session.user.id} slug=${slug} id=${existing.id}`
-    );
+    audit("solution.delete", { adminId: session.user.id, slug, id: existing.id });
 
     // DB 삭제 성공 후 썸네일 파일 정리 (실패해도 응답 영향 없음)
     await deleteUploadFile(thumbnailToDelete);
@@ -217,7 +221,7 @@ export async function DELETE(
     // 204 No Content — body 없음
     return new NextResponse(null, { status: 204 });
   } catch (err) {
-    console.error("[DELETE /api/solutions/[slug]]", err);
+    logger.error({ err, op: "solution.delete" }, "솔루션 삭제 실패");
     return NextResponse.json(
       { error: { code: "internal_error", message: "서버 오류가 발생했습니다." } },
       { status: 500 }

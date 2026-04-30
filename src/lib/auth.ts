@@ -6,6 +6,12 @@ import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { checkRateLimit } from "@/lib/rateLimit";
+import { audit, logger } from "@/lib/logger";
+import { getAlertChannel } from "@/lib/alerts";
+
+// 로그인 실패 알림용 짧은 윈도우 — 60초 5회 초과 시 알림 (프록시 rate limit과 별도)
+const ALERT_FAILURE_LIMIT = 5;
+const ALERT_FAILURE_WINDOW_MS = 60 * 1000; // 60초
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   // JWT 세션 전략 — DB 세션 테이블 불필요 (SECURITY_NOTES §1.1)
@@ -30,9 +36,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const emailRateLimit = checkRateLimit(`login-email:${email}`, 5, 15 * 60 * 1000);
         if (!emailRateLimit.ok) {
           // 정보 누출 방지 — 인증 실패와 동일하게 null 반환
-          console.log(
-            `[audit] ${new Date().toISOString()} login.rate_limited email=${email.replace(/(.{2}).+(@.+)/, "$1***$2")} reason=email_bucket`
-          );
+          const emailMasked = email.replace(/(.{2}).+(@.+)/, "$1***$2");
+          audit("auth.login.rate_limited", { emailMasked, reason: "email_bucket" });
           return null;
         }
 
@@ -44,14 +49,33 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const ok = await bcrypt.compare(password, user.passwordHash);
         if (!ok) {
           // 로그인 실패 감사 로그 (SECURITY_NOTES §7.3) — 민감 정보 제외
-          console.log(
-            `[audit] ${new Date().toISOString()} login failed email=${email.replace(/(.{2}).+(@.+)/, "$1***$2")}`
+          const emailMasked = email.replace(/(.{2}).+(@.+)/, "$1***$2");
+          audit("auth.login.failure", { emailMasked, reason: "invalid_password" });
+
+          // 짧은 윈도우(60초) 내 임계 초과 시 알림 발송 — 브루트포스 조기 감지 (M2-8)
+          const alertRateLimit = checkRateLimit(
+            `login-alert:${email}`,
+            ALERT_FAILURE_LIMIT,
+            ALERT_FAILURE_WINDOW_MS
           );
+          if (!alertRateLimit.ok) {
+            // 알림 실패가 인증 응답에 영향 안 가도록 try/catch 보호
+            try {
+              await getAlertChannel().send({
+                title: "관리자 로그인 실패 임계 초과",
+                body: `email=${emailMasked} — ${ALERT_FAILURE_LIMIT}회/${ALERT_FAILURE_WINDOW_MS / 1000}s 초과`,
+                level: "warn",
+              });
+            } catch (alertErr) {
+              logger.error({ err: alertErr, op: "auth.alert" }, "로그인 실패 알림 전송 오류");
+            }
+          }
+
           return null;
         }
 
         // 로그인 성공 감사 로그 (SECURITY_NOTES §7.3) — 비밀번호/해시 절대 기록 금지
-        console.log(`[audit] ${new Date().toISOString()} login success email=${email}`);
+        audit("auth.login.success", { email });
 
         return { id: user.id, email: user.email, role: "admin" as const };
       },

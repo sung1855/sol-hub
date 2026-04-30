@@ -2,6 +2,7 @@
 // 업로드 파일 정리 유틸리티 — Solution 삭제 또는 썸네일 교체 시 로컬 파일 삭제
 // ADR-0015: 직접 fs.unlink 대신 getImageStorage().delete(key) 사용
 import { getImageStorage } from "@/lib/storage";
+import { audit, logger } from "@/lib/logger";
 
 // /uploads/<uuid>.<ext> 패턴만 허용 — 외부 URL, 잘못된 경로 차단
 const UPLOAD_PATH_REGEX = /^\/uploads\/([a-f0-9-]{36})\.(png|jpg|jpeg|webp)$/i;
@@ -35,21 +36,18 @@ export async function deleteUploadFile(
     // ADR-0015: 어댑터에 삭제 위임 — 어댑터가 jail check + unlink 담당
     await getImageStorage().delete(key);
     // 감사 로그 — 삭제 성공 (ENOENT는 어댑터가 throw 없이 무시)
-    console.log(
-      `[audit] ${new Date().toISOString()} upload.cleanup url=${url} key=${key} result=ok`
-    );
+    audit("upload.cleanup", { url, key, result: "ok" });
   } catch (err: unknown) {
     const nodeErr = err as NodeJS.ErrnoException;
     if (nodeErr.code === "ENOENT") {
       // 파일이 이미 없는 경우 — 정상 처리
       // (LocalDiskStorage.delete는 ENOENT를 throw하지 않고 무시하지만 방어적 처리)
-      console.log(
-        `[audit] ${new Date().toISOString()} upload.cleanup url=${url} key=${key} result=missing`
-      );
+      audit("upload.cleanup", { url, key, result: "missing" });
     } else {
       // 기타 에러 — 호출부 흐름 깨지지 않도록 로그만 남김
-      console.error(
-        `[audit] ${new Date().toISOString()} upload.cleanup url=${url} key=${key} result=error code=${nodeErr.code ?? "unknown"}`
+      logger.error(
+        { err, op: "upload.cleanup", url, key, result: "error", code: nodeErr.code ?? "unknown" },
+        "업로드 파일 정리 실패"
       );
     }
   }
