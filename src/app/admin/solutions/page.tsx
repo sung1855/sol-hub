@@ -17,6 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { SearchBar } from "@/components/SearchBar";
+import { SortSelect } from "@/components/SortSelect";
 import { TagFilter } from "@/components/TagFilter";
 import { Pagination } from "@/components/Pagination";
 import { DeleteSolutionButton } from "./_components/DeleteSolutionButton";
@@ -37,7 +38,7 @@ function formatDate(date: Date): string {
 export default async function AdminSolutionsPage({ searchParams }: PageProps) {
   // searchParams await (Next.js 16 async 패턴)
   const rawParams = await searchParams;
-  const { q, tags, page } = parseListQuery(rawParams);
+  const { q, tags, page, sort } = parseListQuery(rawParams);
 
   // 어드민: published 필터 없이 전체 조회
   const where: Prisma.SolutionWhereInput = {
@@ -58,11 +59,17 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
     ],
   };
 
+  // sort 값에 따른 orderBy 매핑: recent → createdAt desc, name → title asc
+  const orderBy =
+    sort === "name"
+      ? { title: "asc" as const }
+      : { createdAt: "desc" as const };
+
   // 목록 + 전체 건수 트랜잭션으로 동시 조회
   const [solutions, total] = await prisma.$transaction([
     prisma.solution.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy,
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
       select: {
@@ -85,10 +92,12 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
   });
   const allTags = Array.from(new Set(tagAgg.flatMap((s) => s.tags))).sort();
 
-  // Pagination에 전달할 query 파라미터 (q, tags 보존)
+  // Pagination에 전달할 query 파라미터 (q, tags, sort 보존)
   const paginationQuery: Record<string, string> = {};
   if (q) paginationQuery.q = q;
   if (tags.length > 0) paginationQuery.tags = tags.join(",");
+  // sort=recent 은 기본값이므로 name일 때만 포함
+  if (sort === "name") paginationQuery.sort = sort;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
@@ -100,12 +109,19 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
         </Button>
       </div>
 
-      {/* 검색바 */}
-      <div className="mb-4">
+      {/* 검색바 + 정렬 셀렉터 */}
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <SearchBar
           initialQ={q}
           action="/admin/solutions"
           initialTags={tags.join(",")}
+          sort={sort}
+        />
+        <SortSelect
+          initial={sort}
+          baseUrl="/admin/solutions"
+          q={q}
+          tags={tags.join(",")}
         />
       </div>
 
@@ -117,6 +133,7 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
             selectedTags={tags}
             baseUrl="/admin/solutions"
             q={q}
+            sort={sort}
           />
         </div>
       )}

@@ -91,4 +91,28 @@ describe("parseListQuery", () => {
     const result = parseListQuery({ tags: ["x,y", "z"] });
     expect(result.tags).toEqual(["x", "y"]);
   });
+
+  // ─────────────────────────────
+  // sort 처리
+  // ─────────────────────────────
+
+  it("sort 누락 시 기본값 'recent' 반환", () => {
+    const result = parseListQuery({});
+    expect(result.sort).toBe("recent");
+  });
+
+  it("sort='name' 전달 시 'name' 반환", () => {
+    const result = parseListQuery({ sort: "name" });
+    expect(result.sort).toBe("name");
+  });
+
+  it("sort='recent' 전달 시 'recent' 반환", () => {
+    const result = parseListQuery({ sort: "recent" });
+    expect(result.sort).toBe("recent");
+  });
+
+  it("sort='unknown' 전달 시 'recent' 로 fallback 된다", () => {
+    const result = parseListQuery({ sort: "unknown" });
+    expect(result.sort).toBe("recent");
+  });
 });

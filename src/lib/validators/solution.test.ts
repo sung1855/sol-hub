@@ -466,4 +466,41 @@ describe("solutionListQuerySchema", () => {
       expect(result.data.pageSize).toBe(12);
     }
   });
+
+  // ─────────────────────────────
+  // sort 옵션
+  // ─────────────────────────────
+
+  it("sort 누락 시 'recent' default 가 된다", () => {
+    const result = solutionListQuerySchema.safeParse({});
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.sort).toBe("recent");
+    }
+  });
+
+  it("sort='name' 전달 시 'name' 이 된다", () => {
+    const result = solutionListQuerySchema.safeParse({ sort: "name" });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.sort).toBe("name");
+    }
+  });
+
+  it("sort='recent' 전달 시 'recent' 가 된다", () => {
+    const result = solutionListQuerySchema.safeParse({ sort: "recent" });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.sort).toBe("recent");
+    }
+  });
+
+  it("sort='invalid' 전달 시 'recent' 로 fallback 된다 (.catch)", () => {
+    const result = solutionListQuerySchema.safeParse({ sort: "invalid" });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      // .catch("recent") 로 잘못된 값은 recent 로 fallback
+      expect(result.data.sort).toBe("recent");
+    }
+  });
 });

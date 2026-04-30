@@ -16,6 +16,7 @@ export async function GET(req: NextRequest) {
     tags: searchParams.get("tags") ?? undefined,
     page: searchParams.get("page") ?? undefined,
     pageSize: searchParams.get("pageSize") ?? undefined,
+    sort: searchParams.get("sort") ?? undefined,
   });
 
   if (!parsed.success) {
@@ -31,7 +32,13 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const { q, tags, page, pageSize } = parsed.data;
+  const { q, tags, page, pageSize, sort } = parsed.data;
+
+  // sort 값에 따른 orderBy 매핑: recent → createdAt desc, name → title asc
+  const orderBy =
+    sort === "name"
+      ? { title: "asc" as const }
+      : { createdAt: "desc" as const };
 
   // where 조건 구성 — published=true 기본, 검색어/태그 조건 추가
   const where = {
@@ -58,7 +65,7 @@ export async function GET(req: NextRequest) {
     const [items, total] = await prisma.$transaction([
       prisma.solution.findMany({
         where,
-        orderBy: { createdAt: "desc" },
+        orderBy,
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),

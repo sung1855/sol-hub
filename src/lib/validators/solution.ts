@@ -85,6 +85,13 @@ export const solutionListQuerySchema = z.object({
       // 1~50 클램프
       return Math.max(1, Math.min(50, Number.isFinite(parsed) ? parsed : 12));
     }),
+  // 정렬 옵션: recent(기본, createdAt desc) / name(title asc)
+  // 잘못된 값은 recent로 fallback (.catch)
+  sort: z
+    .enum(["recent", "name"])
+    .optional()
+    .default("recent")
+    .catch("recent"),
 });
 
 export type SolutionCreateInput = z.infer<typeof solutionCreateSchema>;

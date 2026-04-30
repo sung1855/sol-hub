@@ -87,4 +87,26 @@ describe("SearchBar", () => {
     const tagsInput = container.querySelector("input[name='tags'][type='hidden']");
     expect(tagsInput).toBeNull();
   });
+
+  // ─────────────────────────────
+  // sort hidden field 보존
+  // ─────────────────────────────
+
+  it("sort='name' 제공 시 sort hidden input 이 존재하고 값이 'name' 이다", () => {
+    const { container } = render(
+      <SearchBar initialQ="" action="/" sort="name" />
+    );
+    const sortInput = container.querySelector("input[name='sort'][type='hidden']");
+    expect(sortInput).toBeInTheDocument();
+    expect((sortInput as HTMLInputElement)?.value).toBe("name");
+  });
+
+  it("sort 미제공 시 sort hidden input 이 렌더되지 않는다", () => {
+    const { container } = render(
+      <SearchBar initialQ="" action="/" />
+    );
+    const sortInput = container.querySelector("input[name='sort'][type='hidden']");
+    // sort prop 이 없으면 hidden field 를 렌더하지 않음
+    expect(sortInput).toBeNull();
+  });
 });

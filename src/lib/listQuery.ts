@@ -1,10 +1,14 @@
 // 서버 컴포넌트에서 URL searchParams를 파싱하는 공통 헬퍼
 // 홈과 어드민 목록 페이지가 공유
 
+// 정렬 옵션 타입
+export type SortOption = "recent" | "name";
+
 export type ListQuery = {
   q: string;
   tags: string[];
   page: number;
+  sort: SortOption;
 };
 
 /**
@@ -36,7 +40,11 @@ export function parseListQuery(
   const pageRaw = parseInt(get("page") ?? "1", 10);
   const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? pageRaw : 1;
 
-  return { q, tags, page };
+  // sort: "name"일 때만 name, 그 외(미지정·잘못된 값) recent로 fallback
+  const sortRaw = get("sort");
+  const sort: SortOption = sortRaw === "name" ? "name" : "recent";
+
+  return { q, tags, page, sort };
 }
 
 // 카드 그리드 4열 × 3행에 맞춘 고정 페이지 크기

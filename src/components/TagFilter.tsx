@@ -12,22 +12,31 @@ interface TagFilterProps {
   baseUrl: string;
   /** 현재 검색어 — 태그 변경 시 보존 */
   q: string;
+  /** 현재 정렬 옵션 — 태그 변경 시 보존 */
+  sort?: "recent" | "name";
 }
 
 /**
  * URL 파라미터를 조합하는 헬퍼.
- * q와 tags를 받아 `?q=...&tags=...&page=1` 형태의 query string 반환.
+ * q, tags, sort를 받아 `?q=...&tags=...&sort=...&page=1` 형태의 query string 반환.
  */
-function buildUrl(baseUrl: string, q: string, tags: string[]): string {
+function buildUrl(
+  baseUrl: string,
+  q: string,
+  tags: string[],
+  sort?: "recent" | "name"
+): string {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (tags.length > 0) params.set("tags", tags.join(","));
+  // sort=recent 은 기본값이므로 생략 가능하지만, name일 때는 반드시 포함
+  if (sort && sort !== "recent") params.set("sort", sort);
   params.set("page", "1");
   const qs = params.toString();
   return qs ? `${baseUrl}?${qs}` : baseUrl;
 }
 
-export function TagFilter({ allTags, selectedTags, baseUrl, q }: TagFilterProps) {
+export function TagFilter({ allTags, selectedTags, baseUrl, q, sort }: TagFilterProps) {
   // 태그가 없으면 렌더하지 않음
   if (allTags.length === 0) return null;
 
@@ -38,7 +47,7 @@ export function TagFilter({ allTags, selectedTags, baseUrl, q }: TagFilterProps)
       {/* 필터 초기화 링크 — 태그 선택 시에만 표시 */}
       {hasSelection && (
         <Link
-          href={buildUrl(baseUrl, q, [])}
+          href={buildUrl(baseUrl, q, [], sort)}
           className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:border-slate-400 dark:hover:border-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
           aria-label="모든 태그 필터 초기화"
         >
@@ -54,7 +63,7 @@ export function TagFilter({ allTags, selectedTags, baseUrl, q }: TagFilterProps)
           ? selectedTags.filter((t) => t !== tag)
           : [...selectedTags, tag];
 
-        const href = buildUrl(baseUrl, q, nextTags);
+        const href = buildUrl(baseUrl, q, nextTags, sort);
 
         return (
           <Link

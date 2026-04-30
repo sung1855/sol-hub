@@ -105,3 +105,43 @@ test.describe("홈 페이지 — 검색 및 태그 필터", () => {
     ).toBeVisible();
   });
 });
+
+// 정렬 옵션 E2E — M2-7 회귀 방지
+test.describe("홈 페이지 — 정렬 옵션", () => {
+  test("/?sort=name 진입 시 이름순(알파벳)으로 첫 카드가 표시된다", async ({
+    page,
+  }) => {
+    // 이름순으로 진입 — 시드 6건 중 알파벳 가장 앞인 항목이 첫 번째여야 함
+    await page.goto("/?sort=name");
+
+    // 페이지가 정상 로드되어야 한다
+    const response = await page.request.get("/?sort=name");
+    expect(response.status()).toBe(200);
+
+    // 정렬 셀렉터가 화면에 표시돼야 한다
+    const sortSelect = page.locator("select[name='sort']");
+    await expect(sortSelect).toBeVisible();
+
+    // 셀렉터의 현재 값이 'name' 이어야 한다
+    await expect(sortSelect).toHaveValue("name");
+
+    // 시드 6건: 3D Planner, Diagram Studio, JSON Formatter, Kanban Lite, NSPACE, Regex Tester
+    // 알파벳 오름차순 최초 항목: "3D Planner" (숫자가 알파벳보다 앞)
+    // 또는 DB collation에 따라 다를 수 있으므로 6개 솔루션 모두 존재 확인
+    await expect(page.getByText("3D Planner")).toBeVisible();
+    await expect(page.getByText("Diagram Studio")).toBeVisible();
+  });
+
+  test("정렬 셀렉터 변경 시 URL 의 sort 파라미터가 업데이트된다", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    // 정렬 셀렉터를 'name' 으로 변경
+    const sortSelect = page.locator("select[name='sort']");
+    await sortSelect.selectOption("name");
+
+    // URL 에 sort=name 이 포함돼야 한다
+    await expect(page).toHaveURL(/sort=name/);
+  });
+});

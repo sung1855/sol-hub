@@ -9,7 +9,7 @@ interface PaginationProps {
   pageCount: number;
   /** 기본 URL (예: "/" 또는 "/admin/solutions") */
   baseUrl: string;
-  /** q, tags 등 보존할 query 파라미터 */
+  /** q, tags, sort 등 보존할 query 파라미터 */
   query: Record<string, string>;
 }
 
