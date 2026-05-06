@@ -173,44 +173,6 @@ describe("TagFilter", () => {
   });
 
   // ─────────────────────────────
-  // sort 보존 케이스
-  // ─────────────────────────────
-
-  it("sort='name' 제공 시 태그 토글 링크 href 에 sort=name 이 포함된다", () => {
-    render(
-      <TagFilter
-        allTags={["react", "3d"]}
-        selectedTags={[]}
-        baseUrl="/"
-        q=""
-        sort="name"
-      />
-    );
-
-    // 미선택 태그 추가 시 sort 가 보존돼야 한다
-    const reactLink = screen.getByRole("link", { name: "react 태그 필터 추가" });
-    const href = reactLink.getAttribute("href") ?? "";
-    expect(href).toContain("sort=name");
-  });
-
-  it("sort='recent'(기본) 제공 시 태그 토글 링크 href 에 sort 파라미터가 없다", () => {
-    render(
-      <TagFilter
-        allTags={["react"]}
-        selectedTags={[]}
-        baseUrl="/"
-        q=""
-        sort="recent"
-      />
-    );
-
-    const reactLink = screen.getByRole("link", { name: "react 태그 필터 추가" });
-    const href = reactLink.getAttribute("href") ?? "";
-    // sort=recent 는 기본값이므로 URL 에서 생략됨
-    expect(href).not.toContain("sort=recent");
-  });
-
-  // ─────────────────────────────
   // category 보존 케이스
   // ─────────────────────────────
 

@@ -208,38 +208,6 @@ describe("CategoryFilter", () => {
     expect(href).toContain("tags=typescript%2Creact");
   });
 
-  it("query.sort='name' 제공 시 카테고리 링크 href에 sort=name이 보존된다", () => {
-    render(
-      <CategoryFilter
-        categories={defaultCategories}
-        selected={null}
-        baseUrl="/"
-        query={{ sort: "name" }}
-      />
-    );
-
-    const devLink = screen.getByRole("link", { name: "개발 도구 카테고리 필터 적용" });
-    const href = devLink.getAttribute("href") ?? "";
-
-    expect(href).toContain("sort=name");
-  });
-
-  it("query.sort='recent' 이면 sort 파라미터가 URL에 포함되지 않는다", () => {
-    render(
-      <CategoryFilter
-        categories={defaultCategories}
-        selected={null}
-        baseUrl="/"
-        query={{ sort: "recent" }}
-      />
-    );
-
-    const devLink = screen.getByRole("link", { name: "개발 도구 카테고리 필터 적용" });
-    const href = devLink.getAttribute("href") ?? "";
-
-    expect(href).not.toContain("sort=recent");
-  });
-
   // ─────────────────────────────
   // aria-pressed 검증
   // ─────────────────────────────

@@ -7,7 +7,6 @@ import { prisma } from "@/lib/db";
 import { parseListQuery, PAGE_SIZE } from "@/lib/listQuery";
 import { SolutionCard } from "@/components/SolutionCard";
 import { SearchBar } from "@/components/SearchBar";
-import { SortSelect } from "@/components/SortSelect";
 import { TagFilter } from "@/components/TagFilter";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { Pagination } from "@/components/Pagination";
@@ -23,7 +22,7 @@ interface PageProps {
 export default async function Home({ searchParams }: PageProps) {
   // searchParams await (Next.js 16 async 패턴)
   const rawParams = await searchParams;
-  const { q, tags, page, sort } = parseListQuery(rawParams);
+  const { q, tags, page } = parseListQuery(rawParams);
 
   // category 파라미터 추출 — slug 문자열 또는 null
   const categoryParam = rawParams["category"];
@@ -59,11 +58,8 @@ export default async function Home({ searchParams }: PageProps) {
     ],
   };
 
-  // sort 값에 따른 orderBy 매핑: recent → createdAt desc, name → title asc
-  const orderBy =
-    sort === "name"
-      ? { title: "asc" as const }
-      : { createdAt: "desc" as const };
+  // 정렬은 createdAt desc 고정
+  const orderBy = { createdAt: "desc" as const };
 
   // 목록 + 전체 건수 트랜잭션으로 동시 조회
   const [items, total] = await prisma.$transaction([
@@ -92,12 +88,10 @@ export default async function Home({ searchParams }: PageProps) {
   });
   const allTags = Array.from(new Set(tagAgg.flatMap((s) => s.tags))).sort();
 
-  // Pagination에 전달할 query 파라미터 (q, tags, sort, category 보존)
+  // Pagination에 전달할 query 파라미터 (q, tags, category 보존)
   const paginationQuery: Record<string, string> = {};
   if (q) paginationQuery.q = q;
   if (tags.length > 0) paginationQuery.tags = tags.join(",");
-  // sort=recent 은 기본값이므로 name일 때만 포함
-  if (sort === "name") paginationQuery.sort = sort;
   if (category) paginationQuery.category = category;
 
   // 검색/필터 적용 여부
@@ -113,20 +107,13 @@ export default async function Home({ searchParams }: PageProps) {
         </p>
       </div>
 
-      {/* 검색바 + 정렬 셀렉터 */}
+      {/* 검색바 */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <SearchBar
           initialQ={q}
           action="/"
           initialTags={tags.join(",")}
-          sort={sort}
           category={category}
-        />
-        <SortSelect
-          initial={sort}
-          baseUrl="/"
-          q={q}
-          tags={tags.join(",")}
         />
       </div>
 
@@ -137,7 +124,7 @@ export default async function Home({ searchParams }: PageProps) {
             categories={categories}
             selected={category}
             baseUrl="/"
-            query={{ q: q || undefined, tags: tags.length > 0 ? tags.join(",") : undefined, sort }}
+            query={{ q: q || undefined, tags: tags.length > 0 ? tags.join(",") : undefined }}
           />
         </div>
       )}
@@ -150,7 +137,6 @@ export default async function Home({ searchParams }: PageProps) {
             selectedTags={tags}
             baseUrl="/"
             q={q}
-            sort={sort}
             category={category}
           />
         </div>

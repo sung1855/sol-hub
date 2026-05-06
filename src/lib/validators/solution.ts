@@ -87,17 +87,11 @@ export const solutionListQuerySchema = z.object({
       // 1~50 클램프
       return Math.max(1, Math.min(50, Number.isFinite(parsed) ? parsed : 12));
     }),
-  // 정렬 옵션: recent(기본, createdAt desc) / name(title asc)
-  // 잘못된 값은 recent로 fallback (.catch)
-  sort: z
-    .enum(["recent", "name"])
-    .optional()
-    .default("recent")
-    .catch("recent"),
   // 카테고리 slug 필터 — 해당 slug의 카테고리에 속한 솔루션만 반환
   category: z.string().trim().max(80).optional(),
 });
 
 export type SolutionCreateInput = z.infer<typeof solutionCreateSchema>;
 export type SolutionUpdateInput = z.infer<typeof solutionUpdateSchema>;
+// sort 필드 제거: 정렬은 createdAt desc 고정
 export type SolutionListQuery = z.infer<typeof solutionListQuerySchema>;

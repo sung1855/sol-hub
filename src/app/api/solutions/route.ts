@@ -20,7 +20,6 @@ export async function GET(req: NextRequest) {
     tags: searchParams.get("tags") ?? undefined,
     page: searchParams.get("page") ?? undefined,
     pageSize: searchParams.get("pageSize") ?? undefined,
-    sort: searchParams.get("sort") ?? undefined,
     category: searchParams.get("category") ?? undefined,
   });
 
@@ -37,13 +36,10 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const { q, tags, page, pageSize, sort, category } = parsed.data;
+  const { q, tags, page, pageSize, category } = parsed.data;
 
-  // sort 값에 따른 orderBy 매핑: recent → createdAt desc, name → title asc
-  const orderBy =
-    sort === "name"
-      ? { title: "asc" as const }
-      : { createdAt: "desc" as const };
+  // 정렬은 createdAt desc 고정
+  const orderBy = { createdAt: "desc" as const };
 
   // where 조건 구성 — published=true 기본, 검색어/태그/카테고리 조건 추가
   const where = {

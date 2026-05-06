@@ -8,11 +8,13 @@ describe("parseListQuery", () => {
   // 기본값 케이스
   // ─────────────────────────────
 
-  it("빈 객체 전달 시 기본값 { q: '', tags: [], page: 1 } 반환", () => {
+  it("빈 객체 전달 시 기본값 { q: '', tags: [], page: 1 } 반환 (sort 제거)", () => {
     const result = parseListQuery({});
     expect(result.q).toBe("");
     expect(result.tags).toEqual([]);
     expect(result.page).toBe(1);
+    // sort 필드는 제거됨
+    expect((result as Record<string, unknown>).sort).toBeUndefined();
   });
 
   // ─────────────────────────────
@@ -92,27 +94,4 @@ describe("parseListQuery", () => {
     expect(result.tags).toEqual(["x", "y"]);
   });
 
-  // ─────────────────────────────
-  // sort 처리
-  // ─────────────────────────────
-
-  it("sort 누락 시 기본값 'recent' 반환", () => {
-    const result = parseListQuery({});
-    expect(result.sort).toBe("recent");
-  });
-
-  it("sort='name' 전달 시 'name' 반환", () => {
-    const result = parseListQuery({ sort: "name" });
-    expect(result.sort).toBe("name");
-  });
-
-  it("sort='recent' 전달 시 'recent' 반환", () => {
-    const result = parseListQuery({ sort: "recent" });
-    expect(result.sort).toBe("recent");
-  });
-
-  it("sort='unknown' 전달 시 'recent' 로 fallback 된다", () => {
-    const result = parseListQuery({ sort: "unknown" });
-    expect(result.sort).toBe("recent");
-  });
 });

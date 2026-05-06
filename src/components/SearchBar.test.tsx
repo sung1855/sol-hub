@@ -102,28 +102,6 @@ describe("SearchBar", () => {
   });
 
   // ─────────────────────────────
-  // sort hidden field 보존
-  // ─────────────────────────────
-
-  it("sort='name' 제공 시 sort hidden input 이 존재하고 값이 'name' 이다", () => {
-    const { container } = render(
-      <SearchBar initialQ="" action="/" sort="name" />
-    );
-    const sortInput = container.querySelector("input[name='sort'][type='hidden']");
-    expect(sortInput).toBeInTheDocument();
-    expect((sortInput as HTMLInputElement)?.value).toBe("name");
-  });
-
-  it("sort 미제공 시 sort hidden input 이 렌더되지 않는다", () => {
-    const { container } = render(
-      <SearchBar initialQ="" action="/" />
-    );
-    const sortInput = container.querySelector("input[name='sort'][type='hidden']");
-    // sort prop 이 없으면 hidden field 를 렌더하지 않음
-    expect(sortInput).toBeNull();
-  });
-
-  // ─────────────────────────────
   // category hidden field 보존
   // ─────────────────────────────
 
@@ -209,13 +187,12 @@ describe("SearchBar", () => {
       expect(mockReplace).toHaveBeenCalledWith("/?q=3D&page=1");
     });
 
-    it("sort/tags/category 보존 — debounce navigate 시 기존 파라미터 유지", () => {
+    it("tags/category 보존 — debounce navigate 시 기존 파라미터 유지", () => {
       render(
         <SearchBar
           initialQ=""
           action="/"
           initialTags="react,3d"
-          sort="name"
           category="tools"
         />
       );
@@ -227,12 +204,12 @@ describe("SearchBar", () => {
       });
 
       expect(mockReplace).toHaveBeenCalledTimes(1);
-      // URL 파라미터에 tags, sort, category, page 포함 여부 검증
+      // URL 파라미터에 tags, category, page 포함 여부 검증 (sort 제거)
       const calledUrl = mockReplace.mock.calls[0][0] as string;
       const qs = new URLSearchParams(calledUrl.split("?")[1]);
       expect(qs.get("q")).toBe("next");
       expect(qs.get("tags")).toBe("react,3d");
-      expect(qs.get("sort")).toBe("name");
+      expect(qs.has("sort")).toBe(false);
       expect(qs.get("category")).toBe("tools");
       expect(qs.get("page")).toBe("1");
     });
@@ -316,13 +293,12 @@ describe("SearchBar", () => {
       expect(mockPush).toHaveBeenCalledTimes(1);
     });
 
-    it("submit 시 sort/tags/category 보존 및 page=1 리셋", () => {
+    it("submit 시 tags/category 보존 및 page=1 리셋 (sort 제거)", () => {
       render(
         <SearchBar
           initialQ=""
           action="/admin/solutions"
           initialTags="ts"
-          sort="name"
           category="tools"
         />
       );
@@ -337,7 +313,7 @@ describe("SearchBar", () => {
       const qs = new URLSearchParams(calledUrl.split("?")[1]);
       expect(qs.get("q")).toBe("vitest");
       expect(qs.get("tags")).toBe("ts");
-      expect(qs.get("sort")).toBe("name");
+      expect(qs.has("sort")).toBe(false);
       expect(qs.get("category")).toBe("tools");
       expect(qs.get("page")).toBe("1");
     });

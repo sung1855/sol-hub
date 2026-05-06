@@ -15,8 +15,6 @@ interface SearchBarProps {
   action: string;
   /** 현재 선택된 태그 문자열 (콤마 구분) — 검색 시 보존 */
   initialTags?: string;
-  /** 현재 정렬 옵션 — 검색 시 보존 */
-  sort?: "recent" | "name";
   /** 현재 선택된 카테고리 slug — 검색 시 보존 */
   category?: string | null;
   /** debounce 대기 시간(ms). 0이면 debounce 비활성. 기본 300. */
@@ -26,14 +24,13 @@ interface SearchBarProps {
 /**
  * 검색어 입력 후 debounceMs(기본 300ms) 대기 → router.replace로 URL 갱신 (히스토리 최소화).
  * 폼 submit(엔터/버튼) 시 debounce 우회 → 즉시 router.push.
- * tags / sort / category / page 파라미터 보존.
+ * tags / category / page 파라미터 보존.
  * 노스크립트 환경: <form action method=get> 폴백으로 기존 동작 유지.
  */
 export function SearchBar({
   initialQ,
   action,
   initialTags = "",
-  sort,
   category,
   debounceMs = 300,
 }: SearchBarProps) {
@@ -62,7 +59,7 @@ export function SearchBar({
 
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
-      const params = buildParams(value, initialTags, sort, category);
+      const params = buildParams(value, initialTags, category);
       const qs = params.toString();
       // replace: 글자 하나마다 히스토리 쌓지 않도록
       router.replace(`${action}${qs ? `?${qs}` : ""}`);
@@ -72,13 +69,13 @@ export function SearchBar({
       if (timerRef.current) clearTimeout(timerRef.current);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, debounceMs, action, initialTags, sort, category]);
+  }, [value, debounceMs, action, initialTags, category]);
 
   // 폼 submit(엔터 또는 검색 버튼) — debounce 타이머 취소 후 즉시 push
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (timerRef.current) clearTimeout(timerRef.current);
-    const params = buildParams(value, initialTags, sort, category);
+    const params = buildParams(value, initialTags, category);
     const qs = params.toString();
     // push: 명시적 submit은 히스토리 엔트리 추가
     router.push(`${action}${qs ? `?${qs}` : ""}`);
@@ -96,8 +93,6 @@ export function SearchBar({
       <input type="hidden" name="page" value="1" />
       {/* 노스크립트 폴백: 검색 시 기존 태그 필터 보존 */}
       {initialTags && <input type="hidden" name="tags" value={initialTags} />}
-      {/* 노스크립트 폴백: 정렬 옵션 보존 */}
-      {sort && <input type="hidden" name="sort" value={sort} />}
       {/* 노스크립트 폴백: 카테고리 보존 */}
       {category && <input type="hidden" name="category" value={category} />}
 
@@ -134,14 +129,11 @@ export function SearchBar({
 function buildParams(
   q: string,
   tags: string,
-  sort: "recent" | "name" | undefined,
   category: string | null | undefined,
 ): URLSearchParams {
   const params = new URLSearchParams();
   if (q.trim()) params.set("q", q.trim());
   if (tags) params.set("tags", tags);
-  // recent는 기본값이므로 name일 때만 포함
-  if (sort && sort !== "recent") params.set("sort", sort);
   if (category) params.set("category", category);
   // 새 검색 시 항상 1페이지로 리셋
   params.set("page", "1");

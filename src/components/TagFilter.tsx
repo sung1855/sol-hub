@@ -12,28 +12,23 @@ interface TagFilterProps {
   baseUrl: string;
   /** 현재 검색어 — 태그 변경 시 보존 */
   q: string;
-  /** 현재 정렬 옵션 — 태그 변경 시 보존 */
-  sort?: "recent" | "name";
   /** 현재 선택된 카테고리 slug — 태그 변경 시 보존 */
   category?: string | null;
 }
 
 /**
  * URL 파라미터를 조합하는 헬퍼.
- * q, tags, sort, category를 받아 `?q=...&tags=...&sort=...&category=...&page=1` 형태의 query string 반환.
+ * q, tags, category를 받아 `?q=...&tags=...&category=...&page=1` 형태의 query string 반환.
  */
 function buildUrl(
   baseUrl: string,
   q: string,
   tags: string[],
-  sort?: "recent" | "name",
   category?: string | null
 ): string {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (tags.length > 0) params.set("tags", tags.join(","));
-  // sort=recent 은 기본값이므로 생략 가능하지만, name일 때는 반드시 포함
-  if (sort && sort !== "recent") params.set("sort", sort);
   // 카테고리 보존 — 태그 변경 시 현재 카테고리 필터 유지
   if (category) params.set("category", category);
   params.set("page", "1");
@@ -41,7 +36,7 @@ function buildUrl(
   return qs ? `${baseUrl}?${qs}` : baseUrl;
 }
 
-export function TagFilter({ allTags, selectedTags, baseUrl, q, sort, category }: TagFilterProps) {
+export function TagFilter({ allTags, selectedTags, baseUrl, q, category }: TagFilterProps) {
   // 태그가 없으면 렌더하지 않음
   if (allTags.length === 0) return null;
 
@@ -52,7 +47,7 @@ export function TagFilter({ allTags, selectedTags, baseUrl, q, sort, category }:
       {/* 필터 초기화 링크 — 태그 선택 시에만 표시 */}
       {hasSelection && (
         <Link
-          href={buildUrl(baseUrl, q, [], sort, category)}
+          href={buildUrl(baseUrl, q, [], category)}
           className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium border border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:border-slate-400 dark:hover:border-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition-colors"
           aria-label="모든 태그 필터 초기화"
         >
@@ -68,7 +63,7 @@ export function TagFilter({ allTags, selectedTags, baseUrl, q, sort, category }:
           ? selectedTags.filter((t) => t !== tag)
           : [...selectedTags, tag];
 
-        const href = buildUrl(baseUrl, q, nextTags, sort, category);
+        const href = buildUrl(baseUrl, q, nextTags, category);
 
         return (
           <Link

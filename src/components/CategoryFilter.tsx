@@ -14,18 +14,17 @@ interface CategoryFilterProps {
   query: {
     q?: string;
     tags?: string;
-    sort?: "recent" | "name";
   };
 }
 
 /**
  * URL 파라미터를 조합하는 헬퍼.
- * category, q, tags, sort를 받아 `?category=...&q=...&tags=...&sort=...&page=1` 형태의 query string 반환.
+ * category, q, tags를 받아 `?category=...&q=...&tags=...&page=1` 형태의 query string 반환.
  */
 function buildUrl(
   baseUrl: string,
   categorySlug: string | null,
-  query: { q?: string; tags?: string; sort?: "recent" | "name" }
+  query: { q?: string; tags?: string }
 ): string {
   const params = new URLSearchParams();
   // 카테고리: null이면 파라미터 생략 (전체)
@@ -33,8 +32,6 @@ function buildUrl(
   // 기타 파라미터 보존
   if (query.q) params.set("q", query.q);
   if (query.tags) params.set("tags", query.tags);
-  // sort=recent 은 기본값이므로 name일 때만 포함
-  if (query.sort && query.sort !== "recent") params.set("sort", query.sort);
   // 카테고리 변경 시 항상 1페이지로 리셋
   params.set("page", "1");
   const qs = params.toString();

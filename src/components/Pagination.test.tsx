@@ -138,23 +138,6 @@ describe("Pagination", () => {
     expect(prevLink).toHaveAttribute("href", "/?page=2");
   });
 
-  it("query에 sort=name 포함 시 페이지 링크 href 에 sort=name 이 보존된다", () => {
-    render(
-      <Pagination
-        page={1}
-        pageCount={5}
-        baseUrl="/"
-        query={{ sort: "name" }}
-      />
-    );
-
-    const link2 = screen.getByRole("link", { name: "2페이지" });
-    const href = link2.getAttribute("href") ?? "";
-    // sort=name 이 페이지 이동 후에도 보존돼야 한다
-    expect(href).toContain("sort=name");
-    expect(href).toContain("page=2");
-  });
-
   // ─────────────────────────────
   // 마지막 페이지 — next disabled
   // ─────────────────────────────

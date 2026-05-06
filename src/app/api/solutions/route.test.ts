@@ -157,25 +157,7 @@ describe("GET /api/solutions", () => {
     expect(findManyCallArgs.take).toBe(50);
   });
 
-  it("sort=name 전달 시 findMany 가 orderBy { title: 'asc' } 를 받는다", async () => {
-    setupTransaction([], 0);
-
-    await GET(new NextRequest("http://test/api/solutions?sort=name"));
-
-    const findManyCallArgs = mockFindMany.mock.calls[0][0];
-    expect(findManyCallArgs.orderBy).toEqual({ title: "asc" });
-  });
-
-  it("sort=recent 전달 시 findMany 가 orderBy { createdAt: 'desc' } 를 받는다", async () => {
-    setupTransaction([], 0);
-
-    await GET(new NextRequest("http://test/api/solutions?sort=recent"));
-
-    const findManyCallArgs = mockFindMany.mock.calls[0][0];
-    expect(findManyCallArgs.orderBy).toEqual({ createdAt: "desc" });
-  });
-
-  it("sort 미지정 시 findMany 가 기본 orderBy { createdAt: 'desc' } 를 받는다", async () => {
+  it("sort 파라미터 무관하게 findMany 가 orderBy { createdAt: 'desc' } 를 받는다 (정렬 고정)", async () => {
     setupTransaction([], 0);
 
     await GET(new NextRequest("http://test/api/solutions"));
