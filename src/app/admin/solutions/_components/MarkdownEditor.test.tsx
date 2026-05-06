@@ -26,10 +26,10 @@ vi.mock("@/components/ui/textarea", () => {
   };
 });
 
-// MarkdownRenderer → source 를 data-testid 로 노출하는 스텁
-// 실제 bold/strong 변환은 MarkdownRenderer.test.tsx 에서 검증됨
-vi.mock("@/components/MarkdownRenderer", () => ({
-  MarkdownRenderer: ({ source }: { source: string }) => (
+// MarkdownLivePreview → source 를 data-testid 로 노출하는 스텁
+// 실제 sanitize/렌더 검증은 MarkdownRenderer.test.tsx 에서 수행
+vi.mock("@/components/MarkdownLivePreview", () => ({
+  MarkdownLivePreview: ({ source }: { source: string }) => (
     <div data-testid="markdown-preview">{source}</div>
   ),
 }));

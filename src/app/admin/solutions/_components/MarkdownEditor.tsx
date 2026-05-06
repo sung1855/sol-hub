@@ -3,7 +3,9 @@
 // Markdown 편집기 — 편집 / 분할 / 미리보기 3-state 탭 + 본문 이미지 삽입 도우미
 import { useEffect, useRef, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
-import { MarkdownRenderer } from "@/components/MarkdownRenderer";
+// 어드민 라이브 미리보기는 동기 렌더가 필요 — MarkdownRenderer(async, shiki)는 SSR 전용이라
+// 클라이언트 컴포넌트에서 호출 시 throw. lite 버전은 sanitize 정책 동일, shiki만 미적용.
+import { MarkdownLivePreview } from "@/components/MarkdownLivePreview";
 
 // 클라이언트 측 파일 크기 상한 (2 MiB) — 서버도 검증하지만 UX 선검증
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -231,7 +233,7 @@ export function MarkdownEditor({ value, onChange, id }: Props) {
             className="p-4 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 min-h-[300px] max-h-[60vh] overflow-auto"
           >
             {value.trim() ? (
-              <MarkdownRenderer source={value} />
+              <MarkdownLivePreview source={value} />
             ) : (
               // 내용 없을 때 안내 문구
               <p className="text-sm text-slate-400 dark:text-slate-500">
