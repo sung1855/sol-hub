@@ -18,7 +18,8 @@ export default async function AdminPage() {
   const session = await auth();
 
   // 미들웨어를 우회한 경우 재확인 (SECURITY_NOTES §2 defense-in-depth)
-  if (!session?.user || session.user.role !== "admin") {
+  // AdminRole enum: SUPERADMIN / ADMIN / EDITOR 모두 대시보드 접근 허용
+  if (!session?.user) {
     redirect("/admin/login");
   }
 

@@ -1,12 +1,13 @@
 // src/app/api/admins/route.ts
 // GET  /api/admins — 관리자 목록 (인증 필수, passwordHash 절대 노출 금지)
-// POST /api/admins — 관리자 생성 (인증 필수, bcrypt cost 12)
+// POST /api/admins — 관리자 생성 (SUPERADMIN 전용, bcrypt cost 12)
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { adminCreateSchema } from "@/lib/validators/admin";
 import { audit, logger } from "@/lib/logger";
+import { hasRole } from "@/lib/authGuard";
 
 // ──────────────────────────────────────────
 // GET /api/admins — 관리자 목록
@@ -14,7 +15,8 @@ import { audit, logger } from "@/lib/logger";
 export async function GET() {
   // 세션 이중 가드 — 미들웨어 통과 후에도 재확인 (defense-in-depth)
   const session = await auth();
-  if (!session?.user || (session.user as { role?: string }).role !== "admin") {
+  // 모든 role(SUPERADMIN/ADMIN/EDITOR)이 목록 조회 가능
+  if (!hasRole(session, "SUPERADMIN", "ADMIN", "EDITOR")) {
     return NextResponse.json(
       { error: { code: "unauthorized", message: "인증이 필요합니다." } },
       { status: 401 }
@@ -24,7 +26,7 @@ export async function GET() {
   try {
     // passwordHash는 절대 select 안 함 (SECURITY_NOTES §7.2)
     const admins = await prisma.adminUser.findMany({
-      select: { id: true, email: true, createdAt: true },
+      select: { id: true, email: true, role: true, createdAt: true },
       orderBy: { createdAt: "desc" },
     });
 
@@ -39,15 +41,23 @@ export async function GET() {
 }
 
 // ──────────────────────────────────────────
-// POST /api/admins — 관리자 생성
+// POST /api/admins — 관리자 생성 (SUPERADMIN 전용)
 // ──────────────────────────────────────────
 export async function POST(req: NextRequest) {
   // 세션 이중 가드
   const session = await auth();
-  if (!session?.user || (session.user as { role?: string }).role !== "admin") {
+  if (!hasRole(session, "SUPERADMIN", "ADMIN", "EDITOR")) {
     return NextResponse.json(
       { error: { code: "unauthorized", message: "인증이 필요합니다." } },
       { status: 401 }
+    );
+  }
+
+  // SUPERADMIN만 관리자 생성 가능
+  if (!hasRole(session, "SUPERADMIN")) {
+    return NextResponse.json(
+      { error: { code: "forbidden", message: "권한이 없습니다." } },
+      { status: 403 }
     );
   }
 
@@ -76,7 +86,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { email, password } = parsed.data;
+  const { email, password, role } = parsed.data;
 
   // 비밀번호 bcrypt 해시 — cost 12 (SECURITY_NOTES §1.3)
   // 비밀번호 평문/해시는 절대 로깅 금지
@@ -84,13 +94,13 @@ export async function POST(req: NextRequest) {
 
   try {
     const created = await prisma.adminUser.create({
-      data: { email, passwordHash },
-      select: { id: true, email: true, createdAt: true },
+      data: { email, passwordHash, role },
+      select: { id: true, email: true, role: true, createdAt: true },
     });
 
     // 감사 로그 — targetEmail은 마스킹 처리 (SECURITY_NOTES §7.3)
     const maskedEmail = email.replace(/(.{2}).+(@.+)/, "$1***$2");
-    audit("admin.create", { actorId: session.user.id, targetEmail: maskedEmail });
+    audit("admin.create", { actorId: session.user.id, targetEmail: maskedEmail, role });
 
     return NextResponse.json({ data: created }, { status: 201 });
   } catch (err: unknown) {

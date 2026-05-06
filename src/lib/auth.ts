@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { audit, logger } from "@/lib/logger";
 import { getAlertChannel } from "@/lib/alerts";
+import type { AdminRole } from "@/../next-auth";
 
 // 로그인 실패 알림용 짧은 윈도우 — 60초 5회 초과 시 알림 (프록시 rate limit과 별도)
 const ALERT_FAILURE_LIMIT = 5;
@@ -77,7 +78,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // 로그인 성공 감사 로그 (SECURITY_NOTES §7.3) — 비밀번호/해시 절대 기록 금지
         audit("auth.login.success", { email });
 
-        return { id: user.id, email: user.email, role: "admin" as const };
+        // DB의 role(AdminRole enum)을 그대로 전달 — JWT 콜백에서 세션으로 전파
+        return { id: user.id, email: user.email, role: user.role as AdminRole };
       },
     }),
   ],
@@ -85,7 +87,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     // JWT 콜백 — role 클레임 주입 (SECURITY_NOTES §2.4)
     async jwt({ token, user }) {
       if (user) {
-        token.role = (user as { role: "admin" }).role;
+        // AdminRole enum 값(SUPERADMIN/ADMIN/EDITOR)을 토큰에 저장
+        token.role = (user as { role: AdminRole }).role;
         token.email = user.email;
         token.sub = user.id;
       }
@@ -94,7 +97,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     // session 콜백 — session.user.role 반영 (SECURITY_NOTES §2.4)
     async session({ session, token }) {
       if (session.user) {
-        session.user.role = token.role as "admin";
+        session.user.role = token.role as AdminRole;
         session.user.email = token.email as string;
         if (token.sub) {
           session.user.id = token.sub;

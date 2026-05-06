@@ -9,6 +9,7 @@ vi.mock("@/lib/db", () => ({
       findUnique: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
+      count: vi.fn(),
     },
   },
 }));
@@ -33,12 +34,13 @@ import { NextRequest } from "next/server";
 const mockFindUnique = prisma.adminUser.findUnique as ReturnType<typeof vi.fn>;
 const mockUpdate = prisma.adminUser.update as ReturnType<typeof vi.fn>;
 const mockDelete = prisma.adminUser.delete as ReturnType<typeof vi.fn>;
+const mockCount = prisma.adminUser.count as ReturnType<typeof vi.fn>;
 const mockAuth = auth as ReturnType<typeof vi.fn>;
 
-// 관리자 세션 mock 헬퍼
-function mockAdminSession(id = "actor-id-1") {
+// 세션 mock 헬퍼
+function mockSession(role: "SUPERADMIN" | "ADMIN" | "EDITOR", id = "actor-id-1") {
   mockAuth.mockResolvedValue({
-    user: { id, email: "admin@example.com", role: "admin" },
+    user: { id, email: "admin@example.com", role },
   });
 }
 
@@ -71,16 +73,80 @@ describe("PATCH /api/admins/[id]", () => {
     expect(body.error.code).toBe("unauthorized");
   });
 
-  it("validation 실패 (짧은 비밀번호) 이면 400 과 error.code='validation_error' 를 반환한다", async () => {
-    mockAdminSession();
+  it("ADMIN이 타인 비밀번호 변경 시도 시 403 을 반환한다", async () => {
+    mockSession("ADMIN", "actor-id");
 
-    const req = new NextRequest("http://test/api/admins/target-id", {
+    const req = new NextRequest("http://test/api/admins/other-id", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: "newpassword1" }),
+    });
+
+    const res = await PATCH(req, makeParams("other-id"));
+    expect(res.status).toBe(403);
+
+    const body = await res.json();
+    expect(body.error.code).toBe("forbidden");
+  });
+
+  it("EDITOR가 타인 비밀번호 변경 시도 시 403 을 반환한다", async () => {
+    mockSession("EDITOR", "actor-id");
+
+    const req = new NextRequest("http://test/api/admins/other-id", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: "newpassword1" }),
+    });
+
+    const res = await PATCH(req, makeParams("other-id"));
+    expect(res.status).toBe(403);
+
+    const body = await res.json();
+    expect(body.error.code).toBe("forbidden");
+  });
+
+  it("ADMIN이 자기 자신 비밀번호 변경은 성공한다 (200)", async () => {
+    mockSession("ADMIN", "self-id");
+    const fakeAdmin = { id: "self-id", email: "self@example.com" };
+    mockFindUnique.mockResolvedValue(fakeAdmin);
+    mockUpdate.mockResolvedValue({ ...fakeAdmin, passwordHash: "hash" });
+
+    const req = new NextRequest("http://test/api/admins/self-id", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: "newpassword1" }),
+    });
+
+    const res = await PATCH(req, makeParams("self-id"));
+    expect(res.status).toBe(200);
+  });
+
+  it("SUPERADMIN이 타인 비밀번호 변경은 성공한다 (200)", async () => {
+    mockSession("SUPERADMIN", "super-id");
+    const fakeAdmin = { id: "other-id", email: "other@example.com" };
+    mockFindUnique.mockResolvedValue(fakeAdmin);
+    mockUpdate.mockResolvedValue({ ...fakeAdmin, passwordHash: "hash" });
+
+    const req = new NextRequest("http://test/api/admins/other-id", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: "newpassword1" }),
+    });
+
+    const res = await PATCH(req, makeParams("other-id"));
+    expect(res.status).toBe(200);
+  });
+
+  it("validation 실패 (짧은 비밀번호) 이면 400 과 error.code='validation_error' 를 반환한다", async () => {
+    mockSession("ADMIN", "self-id");
+
+    const req = new NextRequest("http://test/api/admins/self-id", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password: "short" }),
     });
 
-    const res = await PATCH(req, makeParams("target-id"));
+    const res = await PATCH(req, makeParams("self-id"));
     expect(res.status).toBe(400);
 
     const body = await res.json();
@@ -88,7 +154,7 @@ describe("PATCH /api/admins/[id]", () => {
   });
 
   it("대상 관리자가 없으면 404 와 error.code='not_found' 를 반환한다", async () => {
-    mockAdminSession();
+    mockSession("SUPERADMIN");
     mockFindUnique.mockResolvedValue(null);
 
     const req = new NextRequest("http://test/api/admins/nonexistent-id", {
@@ -105,7 +171,7 @@ describe("PATCH /api/admins/[id]", () => {
   });
 
   it("정상 요청이면 200 과 (id, email) 반환, passwordHash 없음", async () => {
-    mockAdminSession();
+    mockSession("SUPERADMIN");
 
     const fakeAdmin = { id: "target-id", email: "target@example.com" };
     mockFindUnique.mockResolvedValue(fakeAdmin);
@@ -149,9 +215,37 @@ describe("DELETE /api/admins/[id]", () => {
     expect(body.error.code).toBe("unauthorized");
   });
 
+  it("ADMIN 세션이면 DELETE 시 403 forbidden 을 반환한다", async () => {
+    mockSession("ADMIN");
+
+    const req = new NextRequest("http://test/api/admins/target-id", {
+      method: "DELETE",
+    });
+
+    const res = await DELETE(req, makeParams("target-id"));
+    expect(res.status).toBe(403);
+
+    const body = await res.json();
+    expect(body.error.code).toBe("forbidden");
+  });
+
+  it("EDITOR 세션이면 DELETE 시 403 forbidden 을 반환한다", async () => {
+    mockSession("EDITOR");
+
+    const req = new NextRequest("http://test/api/admins/target-id", {
+      method: "DELETE",
+    });
+
+    const res = await DELETE(req, makeParams("target-id"));
+    expect(res.status).toBe(403);
+
+    const body = await res.json();
+    expect(body.error.code).toBe("forbidden");
+  });
+
   it("자기 자신을 삭제하려 하면 400 과 error.code='cannot_delete_self' 를 반환한다", async () => {
     // 액터 id = 삭제 대상 id
-    mockAdminSession("self-id");
+    mockSession("SUPERADMIN", "self-id");
 
     const req = new NextRequest("http://test/api/admins/self-id", {
       method: "DELETE",
@@ -165,7 +259,7 @@ describe("DELETE /api/admins/[id]", () => {
   });
 
   it("대상 관리자가 없으면 404 와 error.code='not_found' 를 반환한다", async () => {
-    mockAdminSession("actor-id");
+    mockSession("SUPERADMIN", "actor-id");
     mockFindUnique.mockResolvedValue(null);
 
     const req = new NextRequest("http://test/api/admins/nonexistent-id", {
@@ -179,10 +273,46 @@ describe("DELETE /api/admins/[id]", () => {
     expect(body.error.code).toBe("not_found");
   });
 
-  it("정상 삭제 시 204 를 반환한다", async () => {
-    mockAdminSession("actor-id");
+  it("마지막 SUPERADMIN 삭제 시 400 과 error.code='last_superadmin_locked' 를 반환한다", async () => {
+    mockSession("SUPERADMIN", "actor-id");
 
-    const fakeAdmin = { id: "target-id", email: "target@example.com" };
+    const fakeTarget = { id: "target-id", email: "super@example.com", role: "SUPERADMIN" };
+    mockFindUnique.mockResolvedValue(fakeTarget);
+    // SUPERADMIN 수 1명
+    mockCount.mockResolvedValue(1);
+
+    const req = new NextRequest("http://test/api/admins/target-id", {
+      method: "DELETE",
+    });
+
+    const res = await DELETE(req, makeParams("target-id"));
+    expect(res.status).toBe(400);
+
+    const body = await res.json();
+    expect(body.error.code).toBe("last_superadmin_locked");
+  });
+
+  it("SUPERADMIN이 2명이면 한 명 삭제가 성공한다 (204)", async () => {
+    mockSession("SUPERADMIN", "actor-id");
+
+    const fakeTarget = { id: "target-id", email: "super2@example.com", role: "SUPERADMIN" };
+    mockFindUnique.mockResolvedValue(fakeTarget);
+    // SUPERADMIN 수 2명
+    mockCount.mockResolvedValue(2);
+    mockDelete.mockResolvedValue(fakeTarget);
+
+    const req = new NextRequest("http://test/api/admins/target-id", {
+      method: "DELETE",
+    });
+
+    const res = await DELETE(req, makeParams("target-id"));
+    expect(res.status).toBe(204);
+  });
+
+  it("정상 삭제(ADMIN 대상) 시 204 를 반환한다", async () => {
+    mockSession("SUPERADMIN", "actor-id");
+
+    const fakeAdmin = { id: "target-id", email: "target@example.com", role: "ADMIN" };
     mockFindUnique.mockResolvedValue(fakeAdmin);
     mockDelete.mockResolvedValue(fakeAdmin);
 

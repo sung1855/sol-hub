@@ -19,9 +19,11 @@ interface Props {
   id: string;
   email: string;
   isSelf: boolean;
+  /** 마지막 SUPERADMIN 여부 — true면 삭제 버튼 비활성 */
+  isLastSuperadmin?: boolean;
 }
 
-export function DeleteAdminButton({ id, email, isSelf }: Props) {
+export function DeleteAdminButton({ id, email, isSelf, isLastSuperadmin = false }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -42,7 +44,15 @@ export function DeleteAdminButton({ id, email, isSelf }: Props) {
       } else if (res.status === 404) {
         setError("이미 삭제되었거나 존재하지 않는 관리자입니다.");
       } else if (res.status === 400) {
-        setError("자기 자신은 삭제할 수 없습니다.");
+        const json = await res.json().catch(() => ({}));
+        const code = json?.error?.code;
+        if (code === "cannot_delete_self") {
+          setError("자기 자신은 삭제할 수 없습니다.");
+        } else if (code === "last_superadmin_locked") {
+          setError("마지막 SUPERADMIN은 삭제할 수 없습니다.");
+        } else {
+          setError("삭제할 수 없습니다.");
+        }
       } else {
         setError("삭제에 실패했습니다. 잠시 후 다시 시도하세요.");
       }
@@ -53,14 +63,18 @@ export function DeleteAdminButton({ id, email, isSelf }: Props) {
     }
   }
 
-  // 자기 자신인 경우 비활성 + 도움말 표시
-  if (isSelf) {
+  // 자기 자신이거나 마지막 SUPERADMIN인 경우 비활성 + 도움말 표시
+  if (isSelf || isLastSuperadmin) {
     return (
       <Button
         variant="destructive"
         size="sm"
         disabled
-        title="자기 자신은 삭제할 수 없습니다."
+        title={
+          isSelf
+            ? "자기 자신은 삭제할 수 없습니다."
+            : "마지막 SUPERADMIN은 삭제할 수 없습니다."
+        }
         aria-disabled="true"
       >
         삭제

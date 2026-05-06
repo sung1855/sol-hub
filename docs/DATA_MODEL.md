@@ -22,14 +22,20 @@ ADR-0001: PostgreSQL + Prisma.
 | updatedAt | DateTime | @updatedAt | |
 
 ### 1.2 `AdminUser`
-관리자 인증 대상. 초기에는 시드로 1명 주입.
+관리자 인증 대상. 초기에는 시드로 1명(SUPERADMIN) 주입.
 
 | 필드 | 타입 | 제약 | 설명 |
 |---|---|---|---|
 | id | String (cuid) | PK | |
 | email | String | unique, not null | 로그인 ID |
 | passwordHash | String | not null | bcrypt 해시 |
+| role | AdminRole | default ADMIN | 역할 enum (ADR-0018) |
 | createdAt | DateTime | default now() | |
+
+**AdminRole enum** (ADR-0018):
+- `SUPERADMIN`: 모든 권한 (admin 추가/삭제/역할 변경 + 솔루션 CRUD)
+- `ADMIN`: 솔루션 CRUD + 자기 비밀번호 변경
+- `EDITOR`: 솔루션 CRUD만
 
 ## 2. Prisma 스키마 초안
 
@@ -60,11 +66,18 @@ model Solution {
   @@index([published, createdAt])
 }
 
+enum AdminRole {
+  SUPERADMIN
+  ADMIN
+  EDITOR
+}
+
 model AdminUser {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String    @id @default(cuid())
+  email        String    @unique
   passwordHash String
-  createdAt    DateTime @default(now())
+  role         AdminRole @default(ADMIN)
+  createdAt    DateTime  @default(now())
 }
 ```
 
@@ -104,4 +117,3 @@ model AdminUser {
 ## 5. 추후 확장 후보
 - `Category` 엔티티 (현재는 `tags: string[]` 로 대체).
 - `SolutionAsset` (다중 스크린샷 지원).
-- `AdminUser.role` 필드 (다중 역할 필요 시).

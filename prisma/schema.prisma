@@ -10,6 +10,13 @@ datasource db {
   provider = "postgresql"
 }
 
+// 관리자 역할 enum — BACKLOG §1.3 (ADR-0018)
+enum AdminRole {
+  SUPERADMIN
+  ADMIN
+  EDITOR
+}
+
 model Solution {
   id           String               @id @default(cuid())
   slug         String               @unique
@@ -40,8 +47,10 @@ model SolutionSlugAlias {
 }
 
 model AdminUser {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String    @id @default(cuid())
+  email        String    @unique
   passwordHash String
-  createdAt    DateTime @default(now())
+  // 역할 enum — 기존 admin은 default ADMIN으로 자동 채워짐
+  role         AdminRole @default(ADMIN)
+  createdAt    DateTime  @default(now())
 }

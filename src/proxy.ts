@@ -7,6 +7,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { audit } from "@/lib/logger";
+import type { AdminRole } from "@/../next-auth";
+
+// 유효한 AdminRole 셋 — token.role이 이 중 하나면 인증된 admin으로 판단
+const VALID_ROLES: AdminRole[] = ["SUPERADMIN", "ADMIN", "EDITOR"];
+
+/** token.role이 유효한 AdminRole인지 확인 */
+function isValidRole(role: unknown): role is AdminRole {
+  return VALID_ROLES.includes(role as AdminRole);
+}
 
 // ──────────────────────────────────────────
 // CSP nonce 헬퍼 — ADR-0016
@@ -165,7 +174,7 @@ export async function proxy(req: NextRequest) {
       req,
       secret: process.env.NEXTAUTH_SECRET,
     });
-    if (!token || token.role !== "admin") {
+    if (!token || !isValidRole(token.role)) {
       return unauthorized();
     }
 
@@ -179,15 +188,16 @@ export async function proxy(req: NextRequest) {
   }
 
   // ────────────────────────────────────────
-  // 5. /api/admins/* — JWT 검증 + role=admin 확인 + rate limit
+  // 5. /api/admins/* — JWT 검증 + role 확인 + rate limit
   //    GET도 인증 필요 — 관리자 목록은 비공개 (F4 정책)
+  //    세부 권한 분기(SUPERADMIN 전용 등)는 Route Handler에서 처리
   // ────────────────────────────────────────
   if (pathname.startsWith("/api/admins")) {
     const token = await getToken({
       req,
       secret: process.env.NEXTAUTH_SECRET,
     });
-    if (!token || token.role !== "admin") {
+    if (!token || !isValidRole(token.role)) {
       return unauthorized();
     }
 
@@ -208,7 +218,7 @@ export async function proxy(req: NextRequest) {
       req,
       secret: process.env.NEXTAUTH_SECRET,
     });
-    if (!token || token.role !== "admin") {
+    if (!token || !isValidRole(token.role)) {
       return unauthorized();
     }
 
@@ -231,7 +241,7 @@ export async function proxy(req: NextRequest) {
       req,
       secret: process.env.NEXTAUTH_SECRET,
     });
-    if (!token || token.role !== "admin") {
+    if (!token || !isValidRole(token.role)) {
       const loginUrl = new URL("/admin/login", req.url);
       loginUrl.searchParams.set("callbackUrl", req.nextUrl.pathname);
       return NextResponse.redirect(loginUrl, 302);

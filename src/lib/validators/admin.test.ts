@@ -1,7 +1,11 @@
 // src/lib/validators/admin.test.ts
-// adminCreateSchema / adminPasswordChangeSchema 단위 테스트
+// adminCreateSchema / adminPasswordChangeSchema / adminUpdateRoleSchema 단위 테스트
 import { describe, it, expect } from "vitest";
-import { adminCreateSchema, adminPasswordChangeSchema } from "./admin";
+import {
+  adminCreateSchema,
+  adminPasswordChangeSchema,
+  adminUpdateRoleSchema,
+} from "./admin";
 
 // ──────────────────────────────────────────────────────────────
 // adminCreateSchema
@@ -92,6 +96,65 @@ describe("adminCreateSchema", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  // role 누락 시 기본값 ADMIN
+  it("role 필드가 누락되면 기본값 ADMIN 으로 채워진다", () => {
+    const result = adminCreateSchema.safeParse({
+      email: "admin@example.com",
+      password: "password1",
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.role).toBe("ADMIN");
+    }
+  });
+
+  // role 정상 3종
+  it("role=SUPERADMIN 은 success 다", () => {
+    const result = adminCreateSchema.safeParse({
+      email: "admin@example.com",
+      password: "password1",
+      role: "SUPERADMIN",
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.role).toBe("SUPERADMIN");
+    }
+  });
+
+  it("role=ADMIN 은 success 다", () => {
+    const result = adminCreateSchema.safeParse({
+      email: "admin@example.com",
+      password: "password1",
+      role: "ADMIN",
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.role).toBe("ADMIN");
+    }
+  });
+
+  it("role=EDITOR 는 success 다", () => {
+    const result = adminCreateSchema.safeParse({
+      email: "admin@example.com",
+      password: "password1",
+      role: "EDITOR",
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.role).toBe("EDITOR");
+    }
+  });
+
+  // 잘못된 role 값
+  it("role 이 잘못된 값이면 fail 이다", () => {
+    const result = adminCreateSchema.safeParse({
+      email: "admin@example.com",
+      password: "password1",
+      role: "MODERATOR",
+    });
+    expect(result.success).toBe(false);
+  });
 });
 
 // ──────────────────────────────────────────────────────────────
@@ -125,6 +188,36 @@ describe("adminPasswordChangeSchema", () => {
   // password 누락
   it("password 필드가 누락되면 fail 이다", () => {
     const result = adminPasswordChangeSchema.safeParse({});
+    expect(result.success).toBe(false);
+  });
+});
+
+// ──────────────────────────────────────────────────────────────
+// adminUpdateRoleSchema
+// ──────────────────────────────────────────────────────────────
+describe("adminUpdateRoleSchema", () => {
+  it("role=SUPERADMIN 은 success 다", () => {
+    const result = adminUpdateRoleSchema.safeParse({ role: "SUPERADMIN" });
+    expect(result.success).toBe(true);
+  });
+
+  it("role=ADMIN 은 success 다", () => {
+    const result = adminUpdateRoleSchema.safeParse({ role: "ADMIN" });
+    expect(result.success).toBe(true);
+  });
+
+  it("role=EDITOR 는 success 다", () => {
+    const result = adminUpdateRoleSchema.safeParse({ role: "EDITOR" });
+    expect(result.success).toBe(true);
+  });
+
+  it("잘못된 role 값이면 fail 이다", () => {
+    const result = adminUpdateRoleSchema.safeParse({ role: "VIEWER" });
+    expect(result.success).toBe(false);
+  });
+
+  it("role 필드 누락이면 fail 이다", () => {
+    const result = adminUpdateRoleSchema.safeParse({});
     expect(result.success).toBe(false);
   });
 });

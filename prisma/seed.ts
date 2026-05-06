@@ -12,14 +12,16 @@ const prisma = new PrismaClient({ adapter });
 async function main() {
   // 관리자 계정 upsert (email 기준)
   // SECURITY_NOTES §1.1 — bcrypt cost factor 12 이상
+  // 시드 admin은 항상 SUPERADMIN — 재시드 시에도 강등되지 않도록 update에도 포함
   const passwordHash = await bcrypt.hash("change-me", 12);
   const admin = await prisma.adminUser.upsert({
     where: { email: "admin@example.com" },
-    // 재시드 시 항상 최신 해시(cost 12)로 갱신되도록 update에도 passwordHash 포함
-    update: { passwordHash },
+    // 재시드 시 항상 최신 해시(cost 12) + SUPERADMIN 역할 유지
+    update: { passwordHash, role: "SUPERADMIN" },
     create: {
       email: "admin@example.com",
       passwordHash,
+      role: "SUPERADMIN",
     },
   });
   console.log(`관리자 upsert: ${admin.email}`);

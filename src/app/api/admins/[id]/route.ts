@@ -1,15 +1,17 @@
 // src/app/api/admins/[id]/route.ts
-// PATCH  /api/admins/[id] — 비밀번호 변경 (관리자 전용)
-// DELETE /api/admins/[id] — 관리자 삭제 (자기 자신 삭제 금지)
+// PATCH  /api/admins/[id] — 비밀번호 변경 (본인 또는 SUPERADMIN)
+// DELETE /api/admins/[id] — 관리자 삭제 (SUPERADMIN 전용, 자기 자신 차단, 마지막 SUPERADMIN 차단)
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { adminPasswordChangeSchema } from "@/lib/validators/admin";
 import { audit, logger } from "@/lib/logger";
+import { hasRole } from "@/lib/authGuard";
 
 // ──────────────────────────────────────────
 // PATCH /api/admins/[id] — 비밀번호 변경
+// 허용: 본인(자기 자신 비밀번호) 또는 SUPERADMIN(타인 비밀번호)
 // ──────────────────────────────────────────
 export async function PATCH(
   req: NextRequest,
@@ -17,7 +19,7 @@ export async function PATCH(
 ) {
   // 세션 이중 가드
   const session = await auth();
-  if (!session?.user || (session.user as { role?: string }).role !== "admin") {
+  if (!hasRole(session, "SUPERADMIN", "ADMIN", "EDITOR")) {
     return NextResponse.json(
       { error: { code: "unauthorized", message: "인증이 필요합니다." } },
       { status: 401 }
@@ -25,6 +27,15 @@ export async function PATCH(
   }
 
   const { id } = await params;
+
+  // 본인이 아닌 경우 SUPERADMIN만 허용
+  const isSelf = session.user.id === id;
+  if (!isSelf && !hasRole(session, "SUPERADMIN")) {
+    return NextResponse.json(
+      { error: { code: "forbidden", message: "권한이 없습니다." } },
+      { status: 403 }
+    );
+  }
 
   let body: unknown;
   try {
@@ -90,6 +101,7 @@ export async function PATCH(
 
 // ──────────────────────────────────────────
 // DELETE /api/admins/[id] — 관리자 삭제
+// 허용: SUPERADMIN만. 자기 자신 차단. 마지막 SUPERADMIN 삭제 차단.
 // ──────────────────────────────────────────
 export async function DELETE(
   _req: NextRequest,
@@ -97,10 +109,18 @@ export async function DELETE(
 ) {
   // 세션 이중 가드
   const session = await auth();
-  if (!session?.user || (session.user as { role?: string }).role !== "admin") {
+  if (!hasRole(session, "SUPERADMIN", "ADMIN", "EDITOR")) {
     return NextResponse.json(
       { error: { code: "unauthorized", message: "인증이 필요합니다." } },
       { status: 401 }
+    );
+  }
+
+  // SUPERADMIN만 삭제 가능
+  if (!hasRole(session, "SUPERADMIN")) {
+    return NextResponse.json(
+      { error: { code: "forbidden", message: "권한이 없습니다." } },
+      { status: 403 }
     );
   }
 
@@ -117,13 +137,31 @@ export async function DELETE(
   // 대상 관리자 존재 확인
   const existing = await prisma.adminUser.findUnique({
     where: { id },
-    select: { id: true, email: true },
+    select: { id: true, email: true, role: true },
   });
   if (!existing) {
     return NextResponse.json(
       { error: { code: "not_found", message: "관리자를 찾을 수 없습니다." } },
       { status: 404 }
     );
+  }
+
+  // 마지막 SUPERADMIN 삭제 차단 — 어드민 잠금 방지
+  if (existing.role === "SUPERADMIN") {
+    const superadminCount = await prisma.adminUser.count({
+      where: { role: "SUPERADMIN" },
+    });
+    if (superadminCount <= 1) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "last_superadmin_locked",
+            message: "마지막 SUPERADMIN은 삭제할 수 없습니다.",
+          },
+        },
+        { status: 400 }
+      );
+    }
   }
 
   try {

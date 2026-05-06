@@ -1,11 +1,26 @@
 "use client";
 // src/app/admin/admins/_components/AdminCreateForm.tsx
-// 관리자 계정 생성 폼 — 클라이언트 컴포넌트
+// 관리자 계정 생성 폼 — 클라이언트 컴포넌트 (role 선택 포함)
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type { AdminRole } from "@/../next-auth";
+
+// role 선택지 — SUPERADMIN 포함 (SUPERADMIN만 이 폼에 접근 가능)
+const ROLE_OPTIONS: { value: AdminRole; label: string }[] = [
+  { value: "ADMIN", label: "관리자 (ADMIN)" },
+  { value: "EDITOR", label: "편집자 (EDITOR)" },
+  { value: "SUPERADMIN", label: "슈퍼 관리자 (SUPERADMIN)" },
+];
 
 export function AdminCreateForm() {
   const router = useRouter();
@@ -13,6 +28,7 @@ export function AdminCreateForm() {
   // 폼 상태
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState<AdminRole>("ADMIN");
 
   // 에러 상태
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
@@ -29,7 +45,7 @@ export function AdminCreateForm() {
       const res = await fetch("/api/admins", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, role }),
       });
 
       if (res.ok || res.status === 201) {
@@ -41,6 +57,11 @@ export function AdminCreateForm() {
       if (res.status === 400) {
         const json = await res.json();
         setFieldErrors(json.error?.fields ?? {});
+        return;
+      }
+
+      if (res.status === 403) {
+        setFormError("권한이 없습니다.");
         return;
       }
 
@@ -111,6 +132,29 @@ export function AdminCreateForm() {
           <p id="admin-password-error" className="text-sm text-red-700">
             {fieldErrors.password[0]}
           </p>
+        )}
+      </div>
+
+      {/* 역할 선택 */}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="admin-role">역할</Label>
+        <Select
+          value={role}
+          onValueChange={(v: string) => setRole(v as AdminRole)}
+        >
+          <SelectTrigger id="admin-role" aria-label="역할 선택">
+            <SelectValue placeholder="역할을 선택하세요" />
+          </SelectTrigger>
+          <SelectContent>
+            {ROLE_OPTIONS.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value}>
+                {opt.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {fieldErrors.role?.[0] && (
+          <p className="text-sm text-red-700">{fieldErrors.role[0]}</p>
         )}
       </div>
 

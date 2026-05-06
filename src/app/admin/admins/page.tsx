@@ -15,6 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { DeleteAdminButton } from "./_components/DeleteAdminButton";
+import type { AdminRole } from "@/../next-auth";
 
 // 항상 최신 목록을 서버에서 가져오도록 캐시 비활성화
 export const dynamic = "force-dynamic";
@@ -24,28 +25,46 @@ function formatDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+// role을 사람이 읽기 쉬운 한국어 레이블로 변환
+function roleLabel(role: AdminRole): string {
+  switch (role) {
+    case "SUPERADMIN": return "슈퍼 관리자";
+    case "ADMIN": return "관리자";
+    case "EDITOR": return "편집자";
+  }
+}
+
 export default async function AdminUsersPage() {
   const session = await auth();
 
   // 미들웨어 우회 방어 (SECURITY_NOTES §2)
-  if (!session?.user || session.user.role !== "admin") {
+  if (!session?.user) {
     redirect("/admin/login");
   }
 
+  const currentRole = session.user.role as AdminRole;
+  const isSuperAdmin = currentRole === "SUPERADMIN";
+
   // passwordHash는 절대 select 안 함 (SECURITY_NOTES §7.2)
   const admins = await prisma.adminUser.findMany({
-    select: { id: true, email: true, createdAt: true },
+    select: { id: true, email: true, role: true, createdAt: true },
     orderBy: { createdAt: "desc" },
   });
+
+  // SUPERADMIN 총 수 — 마지막 SUPERADMIN 판단에 사용
+  const superadminCount = admins.filter((a) => a.role === "SUPERADMIN").length;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
       {/* 헤더 영역 */}
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-foreground">관리자 계정</h1>
-        <Button asChild>
-          <Link href="/admin/admins/new">새 관리자 추가</Link>
-        </Button>
+        {/* 새 관리자 추가 버튼 — SUPERADMIN만 표시 */}
+        {isSuperAdmin && (
+          <Button asChild>
+            <Link href="/admin/admins/new">새 관리자 추가</Link>
+          </Button>
+        )}
       </div>
 
       {/* 상단 네비게이션 */}
@@ -68,14 +87,18 @@ export default async function AdminUsersPage() {
           <TableHeader>
             <TableRow>
               <TableHead>이메일</TableHead>
+              <TableHead className="w-[120px]">역할</TableHead>
               <TableHead className="w-[140px]">생성일</TableHead>
-              <TableHead className="w-[200px] text-right">액션</TableHead>
+              <TableHead className="w-[260px] text-right">액션</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {admins.map((admin) => {
               // 현재 로그인한 사용자 본인 여부 판단
               const isSelf = session.user.id === admin.id;
+              // 이 admin이 마지막 SUPERADMIN인지 — 강등/삭제 불가
+              const isLastSuperadmin =
+                admin.role === "SUPERADMIN" && superadminCount <= 1;
 
               return (
                 <TableRow key={admin.id}>
@@ -89,24 +112,72 @@ export default async function AdminUsersPage() {
                     )}
                   </TableCell>
 
+                  {/* 역할 배지 */}
+                  <TableCell>
+                    <span
+                      className={
+                        admin.role === "SUPERADMIN"
+                          ? "text-xs font-semibold text-indigo-600 dark:text-indigo-400"
+                          : admin.role === "ADMIN"
+                          ? "text-xs font-medium text-foreground"
+                          : "text-xs text-muted-foreground"
+                      }
+                    >
+                      {roleLabel(admin.role as AdminRole)}
+                    </span>
+                  </TableCell>
+
                   {/* 생성일 */}
                   <TableCell className="text-muted-foreground text-xs">
                     {formatDate(admin.createdAt)}
                   </TableCell>
 
-                  {/* 액션: 비밀번호 변경 링크 + 삭제 버튼 */}
+                  {/* 액션: 비밀번호 변경 + 역할 변경(SUPERADMIN만) + 삭제(SUPERADMIN만) */}
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-2">
-                      <Button variant="outline" size="sm" asChild>
-                        <Link href={`/admin/admins/${admin.id}/password`}>
-                          비밀번호 변경
-                        </Link>
-                      </Button>
-                      <DeleteAdminButton
-                        id={admin.id}
-                        email={admin.email}
-                        isSelf={isSelf}
-                      />
+                      {/* 비밀번호 변경 — 본인은 항상 가능, 타인은 SUPERADMIN만 */}
+                      {(isSelf || isSuperAdmin) && (
+                        <Button variant="outline" size="sm" asChild>
+                          <Link href={`/admin/admins/${admin.id}/password`}>
+                            비밀번호 변경
+                          </Link>
+                        </Button>
+                      )}
+
+                      {/* 역할 변경 — SUPERADMIN만, 마지막 SUPERADMIN은 자신에게 비활성 */}
+                      {isSuperAdmin && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          asChild={!isSelf && !isLastSuperadmin}
+                          disabled={isSelf || isLastSuperadmin}
+                          title={
+                            isSelf
+                              ? "자기 자신의 역할은 변경할 수 없습니다."
+                              : isLastSuperadmin
+                              ? "마지막 SUPERADMIN은 강등할 수 없습니다."
+                              : undefined
+                          }
+                        >
+                          {isSelf || isLastSuperadmin ? (
+                            <span>역할 변경</span>
+                          ) : (
+                            <Link href={`/admin/admins/${admin.id}/role`}>
+                              역할 변경
+                            </Link>
+                          )}
+                        </Button>
+                      )}
+
+                      {/* 삭제 — SUPERADMIN만 */}
+                      {isSuperAdmin && (
+                        <DeleteAdminButton
+                          id={admin.id}
+                          email={admin.email}
+                          isSelf={isSelf}
+                          isLastSuperadmin={isLastSuperadmin}
+                        />
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
