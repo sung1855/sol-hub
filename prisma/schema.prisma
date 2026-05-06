@@ -34,9 +34,25 @@ model Solution {
   // 카테고리 연결 — nullable (미분류 허용), SetNull onDelete
   categoryId   String?
   category     Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  // 추가 스크린샷 — BACKLOG §1.2 (D3)
+  assets       SolutionAsset[]
 
   @@index([published, createdAt])
   @@index([categoryId])
+}
+
+// 솔루션 추가 스크린샷 모델 — BACKLOG §1.2 (D3)
+// 솔루션 삭제 시 cascade로 자동 정리
+model SolutionAsset {
+  id         String   @id @default(cuid())
+  solutionId String
+  solution   Solution @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+  url        String
+  caption    String?
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([solutionId, sortOrder])
 }
 
 // 카테고리 모델 — flat structure (트리 구조는 M3+ 이후 검토)

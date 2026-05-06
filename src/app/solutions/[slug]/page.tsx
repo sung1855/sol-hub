@@ -7,6 +7,7 @@ import { ChevronLeft, ExternalLink } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { Badge } from "@/components/ui/badge";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
+import { SolutionGallery } from "@/components/SolutionGallery";
 
 interface PageProps {
   // Next.js 16: params는 Promise 타입
@@ -34,9 +35,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function SolutionDetailPage({ params }: PageProps) {
   const { slug } = await params;
 
-  // published 조건으로 미발행 항목 자동 제외
+  // published 조건으로 미발행 항목 자동 제외, asset도 함께 조회 (D3)
   const solution = await prisma.solution.findFirst({
     where: { slug, published: true },
+    include: { assets: { orderBy: { sortOrder: "asc" } } },
   });
 
   if (!solution) {
@@ -59,6 +61,7 @@ export default async function SolutionDetailPage({ params }: PageProps) {
     thumbnailUrl,
     externalUrl,
     tags,
+    assets,
   } = solution;
 
   // BLOCK-2: DB 직접 삽입·레거시 데이터 등 검증 우회 대비 렌더 사이드 이중 방어
@@ -125,6 +128,9 @@ export default async function SolutionDetailPage({ params }: PageProps) {
 
       {/* 요약 */}
       <p className="text-base text-slate-700 dark:text-slate-300 mb-6 leading-relaxed">{summary}</p>
+
+      {/* 추가 스크린샷 갤러리 (D3) — assets 없으면 null 반환 */}
+      <SolutionGallery assets={assets} />
 
       {/* 설명 본문 — ADR-0010: react-markdown + rehype-sanitize 기반 Markdown 렌더 */}
       {description && <MarkdownRenderer source={description} />}

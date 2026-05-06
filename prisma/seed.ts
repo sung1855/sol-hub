@@ -256,7 +256,35 @@ curl -s https://api.example.com/users | json-formatter --sort
     console.log(`솔루션 upsert: ${result.slug} (${result.id})`);
   }
 
-  console.log(`시드 완료: 관리자 1명, 솔루션 ${solutions.length}건`);
+  // SolutionAsset 시드 — nspace 솔루션에 추가 스크린샷 2건 (D3 데모용)
+  // 신규 SVG를 만들지 않고 기존 시드 SVG 재사용 (BACKLOG §1.2 지침)
+  const nspace = await prisma.solution.findUnique({ where: { slug: "nspace" } });
+  if (nspace) {
+    // 기존 asset을 모두 정리한 뒤 upsert — 재시드 멱등 보장
+    await prisma.solutionAsset.deleteMany({ where: { solutionId: nspace.id } });
+
+    const assetDefs = [
+      {
+        solutionId: nspace.id,
+        url: "/seed/3d-planner.svg",
+        caption: "도면 평면도",
+        sortOrder: 0,
+      },
+      {
+        solutionId: nspace.id,
+        url: "/seed/diagram-studio.svg",
+        caption: "이슈 핀 예시",
+        sortOrder: 1,
+      },
+    ];
+
+    for (const asset of assetDefs) {
+      await prisma.solutionAsset.create({ data: asset });
+      console.log(`SolutionAsset 생성: ${asset.caption} (${asset.url})`);
+    }
+  }
+
+  console.log(`시드 완료: 관리자 1명, 솔루션 ${solutions.length}건, asset ${nspace ? 2 : 0}건`);
 }
 
 main()

@@ -15,6 +15,10 @@ vi.mock("@/lib/db", () => ({
       deleteMany: vi.fn(),
       findUnique: vi.fn(),
     },
+    // D3: solutionAsset mock 추가 — DELETE cascade 테스트용
+    solutionAsset: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     // $transaction: 함수형 콜백 방식 처리 (slug alias 트랜잭션용)
     $transaction: vi.fn((cb: unknown) => {
       if (typeof cb === "function") {
@@ -56,6 +60,8 @@ const mockDelete = prisma.solution.delete as ReturnType<typeof vi.fn>;
 const mockTransaction = prisma.$transaction as ReturnType<typeof vi.fn>;
 const mockAuth = auth as ReturnType<typeof vi.fn>;
 const mockDeleteUploadFile = deleteUploadFile as ReturnType<typeof vi.fn>;
+// D3: asset findMany mock — DELETE cascade 회귀 테스트용
+const mockAssetFindMany = (prisma.solutionAsset as unknown as { findMany: ReturnType<typeof vi.fn> }).findMany;
 
 // 관리자 세션 mock 헬퍼
 function mockAdminSession() {
@@ -596,5 +602,76 @@ describe("DELETE /api/solutions/[slug]", () => {
     expect(res.status).toBe(500);
     const body = await res.json();
     expect(body.error.code).toBe("internal_error");
+  });
+
+  // ─── D3 cascade asset storage cleanup 회귀 케이스 ──────────────
+  it("D3: 삭제 전 solutionAsset.findMany 를 호출해 asset url 목록을 가져온다", async () => {
+    mockAdminSession();
+    mockFindUnique.mockResolvedValue({ ...existingSolution, id: "sol-id-cascade" });
+    // asset 2건
+    mockAssetFindMany.mockResolvedValue([
+      { url: `/uploads/${VALID_UUID}.png` },
+      { url: "https://external.example.com/img.png" },
+    ]);
+    mockDelete.mockResolvedValue(existingSolution);
+
+    const req = new NextRequest("http://test/api/solutions/kanban-lite", {
+      method: "DELETE",
+    });
+
+    await DELETE(req, {
+      params: Promise.resolve({ slug: "kanban-lite" }),
+    });
+
+    // findMany가 호출되어야 함
+    expect(mockAssetFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { solutionId: "sol-id-cascade" } })
+    );
+  });
+
+  it("D3: 솔루션 삭제 후 asset url마다 deleteUploadFile 이 호출된다", async () => {
+    mockAdminSession();
+    const localUrl = `/uploads/${VALID_UUID}.png`;
+    const externalUrl = "https://external.example.com/img.png";
+    mockFindUnique.mockResolvedValue({ ...existingSolution, thumbnailUrl: null });
+    mockAssetFindMany.mockResolvedValue([
+      { url: localUrl },
+      { url: externalUrl },
+    ]);
+    mockDelete.mockResolvedValue(existingSolution);
+
+    const req = new NextRequest("http://test/api/solutions/kanban-lite", {
+      method: "DELETE",
+    });
+
+    const res = await DELETE(req, {
+      params: Promise.resolve({ slug: "kanban-lite" }),
+    });
+
+    expect(res.status).toBe(204);
+    // deleteUploadFile: thumbnailUrl(null) + 2 asset url = 3번 호출
+    // (null은 함수 내부에서 즉시 return하지만 호출 자체는 이뤄짐)
+    expect(mockDeleteUploadFile).toHaveBeenCalledWith(localUrl);
+    expect(mockDeleteUploadFile).toHaveBeenCalledWith(externalUrl);
+  });
+
+  it("D3: asset이 없으면 deleteUploadFile 이 thumbnailUrl 에만 호출된다", async () => {
+    mockAdminSession();
+    mockFindUnique.mockResolvedValue(existingSolutionWithThumb);
+    mockAssetFindMany.mockResolvedValue([]);
+    mockDelete.mockResolvedValue(existingSolutionWithThumb);
+
+    const req = new NextRequest("http://test/api/solutions/kanban-lite", {
+      method: "DELETE",
+    });
+
+    const res = await DELETE(req, {
+      params: Promise.resolve({ slug: "kanban-lite" }),
+    });
+
+    expect(res.status).toBe(204);
+    // thumbnailUrl 정리 1번만 호출
+    expect(mockDeleteUploadFile).toHaveBeenCalledTimes(1);
+    expect(mockDeleteUploadFile).toHaveBeenCalledWith(localThumbnailUrl);
   });
 });

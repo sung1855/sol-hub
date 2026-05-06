@@ -210,6 +210,14 @@ export async function DELETE(
   // 삭제 전 썸네일 URL 보존 — DB 삭제 후 파일 정리에 사용
   const thumbnailToDelete = existing.thumbnailUrl;
 
+  // 삭제 전 asset url 목록 추출 — cascade 삭제 전에 미리 확보해야 정리 가능 (D3)
+  const assetUrls = (
+    await prisma.solutionAsset.findMany({
+      where: { solutionId: existing.id },
+      select: { url: true },
+    })
+  ).map((a) => a.url);
+
   try {
     await prisma.solution.delete({ where: { slug } });
     // 감사 로그 (SECURITY_NOTES §7.3)
@@ -217,6 +225,10 @@ export async function DELETE(
 
     // DB 삭제 성공 후 썸네일 파일 정리 (실패해도 응답 영향 없음)
     await deleteUploadFile(thumbnailToDelete);
+
+    // cascade로 삭제된 asset storage 파일 정리 (D3)
+    // 외부 URL은 deleteUploadFile 내부에서 noop으로 처리됨
+    await Promise.all(assetUrls.map((url) => deleteUploadFile(url)));
 
     // 204 No Content — body 없음
     return new NextResponse(null, { status: 204 });

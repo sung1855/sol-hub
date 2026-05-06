@@ -131,6 +131,22 @@ model AdminUser {
 - tags String[]는 2차 키워드 필터로 유지 (제거 금지).
 - 어드민 CRUD: SUPERADMIN / ADMIN만. EDITOR는 솔루션 CRUD만.
 
+### 1.5 `SolutionAsset` (D3 추가)
+
+솔루션별 추가 스크린샷. thumbnailUrl 외의 보조 이미지를 정렬 순서와 함께 저장.
+
+| 필드 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| id | String (cuid) | PK | |
+| solutionId | String | FK → Solution.id, Cascade | |
+| url | String | not null | https?:// 또는 /uploads/ 또는 /seed/ |
+| caption | String? | nullable, <=200 | 이미지 설명 |
+| sortOrder | Int | default 0 | 표시 순서 (작은 값이 앞) |
+| createdAt | DateTime | default now() | |
+
+- `Solution.assets SolutionAsset[]` 역참조 추가.
+- `onDelete: Cascade` — 솔루션 삭제 시 asset DB 행 + 로컬 storage 파일 자동 정리.
+- `@@index([solutionId, sortOrder])`.
+
 ## 5. 추후 확장 후보
 - `Category` 계층(트리) 구조 — 현재는 flat (M3+ 이후 검토).
-- `SolutionAsset` (다중 스크린샷 지원).

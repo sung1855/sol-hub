@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { SolutionForm } from "../../_components/SolutionForm";
+import { AssetManager } from "../../_components/AssetManager";
 
 
 interface Props {
@@ -15,9 +16,12 @@ export default async function EditSolutionPage({ params }: Props) {
   // Next.js 16: params를 await로 해제
   const { slug } = await params;
 
-  // 편집 대상 솔루션과 카테고리 목록을 병렬 조회
+  // 편집 대상 솔루션(asset 포함)과 카테고리 목록을 병렬 조회
   const [solution, categories] = await Promise.all([
-    prisma.solution.findUnique({ where: { slug } }),
+    prisma.solution.findUnique({
+      where: { slug },
+      include: { assets: { orderBy: { sortOrder: "asc" } } },
+    }),
     prisma.category.findMany({
       orderBy: { sortOrder: "asc" },
       select: { id: true, name: true },
@@ -45,6 +49,7 @@ export default async function EditSolutionPage({ params }: Props) {
         솔루션 편집: {solution.title}
       </h1>
 
+      {/* 솔루션 기본 정보 폼 */}
       <SolutionForm
         mode="edit"
         initial={{
@@ -61,6 +66,20 @@ export default async function EditSolutionPage({ params }: Props) {
         submitUrl={`/api/solutions/${slug}`}
         submitMethod="PATCH"
         categories={categories}
+      />
+
+      {/* 구분선 */}
+      <hr className="my-10 border-border" />
+
+      {/* 추가 스크린샷 관리 (D3) — edit 모드에서만 표시 */}
+      <AssetManager
+        solutionSlug={slug}
+        initialAssets={solution.assets.map((a) => ({
+          id: a.id,
+          url: a.url,
+          caption: a.caption,
+          sortOrder: a.sortOrder,
+        }))}
       />
     </div>
   );
