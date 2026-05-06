@@ -1,5 +1,5 @@
 // 홈 페이지 — 솔루션 카드 그리드 (서버 컴포넌트)
-// 검색(q), 태그 필터(tags), 페이지네이션(page) URL 파라미터 지원
+// 검색(q), 태그 필터(tags), 카테고리 필터(category), 페이지네이션(page) URL 파라미터 지원
 import { Inbox } from "lucide-react";
 import Link from "next/link";
 import { Prisma } from "@prisma/client";
@@ -9,6 +9,7 @@ import { SolutionCard } from "@/components/SolutionCard";
 import { SearchBar } from "@/components/SearchBar";
 import { SortSelect } from "@/components/SortSelect";
 import { TagFilter } from "@/components/TagFilter";
+import { CategoryFilter } from "@/components/CategoryFilter";
 import { Pagination } from "@/components/Pagination";
 
 // M1: 매 요청마다 최신 데이터 제공 — 캐싱 전략은 별도 ADR로 결정
@@ -23,6 +24,18 @@ export default async function Home({ searchParams }: PageProps) {
   // searchParams await (Next.js 16 async 패턴)
   const rawParams = await searchParams;
   const { q, tags, page, sort } = parseListQuery(rawParams);
+
+  // category 파라미터 추출 — slug 문자열 또는 null
+  const categoryParam = rawParams["category"];
+  const category = typeof categoryParam === "string" && categoryParam.trim()
+    ? categoryParam.trim()
+    : null;
+
+  // 카테고리 목록 조회 (sortOrder asc)
+  const categories = await prisma.category.findMany({
+    orderBy: { sortOrder: "asc" },
+    select: { slug: true, name: true },
+  });
 
   // published 솔루션 필터 조건 구성
   const where: Prisma.SolutionWhereInput = {
@@ -41,6 +54,8 @@ export default async function Home({ searchParams }: PageProps) {
         : []),
       // 태그 필터: 모든 선택 태그를 포함하는 항목만
       ...(tags.length > 0 ? [{ tags: { hasEvery: tags } }] : []),
+      // 카테고리 필터: category slug 매칭
+      ...(category ? [{ category: { slug: category } }] : []),
     ],
   };
 
@@ -77,15 +92,16 @@ export default async function Home({ searchParams }: PageProps) {
   });
   const allTags = Array.from(new Set(tagAgg.flatMap((s) => s.tags))).sort();
 
-  // Pagination에 전달할 query 파라미터 (q, tags, sort 보존)
+  // Pagination에 전달할 query 파라미터 (q, tags, sort, category 보존)
   const paginationQuery: Record<string, string> = {};
   if (q) paginationQuery.q = q;
   if (tags.length > 0) paginationQuery.tags = tags.join(",");
   // sort=recent 은 기본값이므로 name일 때만 포함
   if (sort === "name") paginationQuery.sort = sort;
+  if (category) paginationQuery.category = category;
 
   // 검색/필터 적용 여부
-  const hasFilter = q.length > 0 || tags.length > 0;
+  const hasFilter = q.length > 0 || tags.length > 0 || category !== null;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
@@ -104,6 +120,7 @@ export default async function Home({ searchParams }: PageProps) {
           action="/"
           initialTags={tags.join(",")}
           sort={sort}
+          category={category}
         />
         <SortSelect
           initial={sort}
@@ -112,6 +129,18 @@ export default async function Home({ searchParams }: PageProps) {
           tags={tags.join(",")}
         />
       </div>
+
+      {/* 카테고리 필터 — SearchBar 아래, TagFilter 위 */}
+      {categories.length > 0 && (
+        <div className="mb-4">
+          <CategoryFilter
+            categories={categories}
+            selected={category}
+            baseUrl="/"
+            query={{ q: q || undefined, tags: tags.length > 0 ? tags.join(",") : undefined, sort }}
+          />
+        </div>
+      )}
 
       {/* 태그 필터 */}
       {allTags.length > 0 && (
@@ -122,6 +151,7 @@ export default async function Home({ searchParams }: PageProps) {
             baseUrl="/"
             q={q}
             sort={sort}
+            category={category}
           />
         </div>
       )}

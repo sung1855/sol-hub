@@ -6,6 +6,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { SolutionForm } from "../../_components/SolutionForm";
 
+
 interface Props {
   params: Promise<{ slug: string }>;
 }
@@ -14,10 +15,14 @@ export default async function EditSolutionPage({ params }: Props) {
   // Next.js 16: params를 await로 해제
   const { slug } = await params;
 
-  // 편집 대상 솔루션 조회 — 관리자는 published 필터 없음
-  const solution = await prisma.solution.findUnique({
-    where: { slug },
-  });
+  // 편집 대상 솔루션과 카테고리 목록을 병렬 조회
+  const [solution, categories] = await Promise.all([
+    prisma.solution.findUnique({ where: { slug } }),
+    prisma.category.findMany({
+      orderBy: { sortOrder: "asc" },
+      select: { id: true, name: true },
+    }),
+  ]);
 
   if (!solution) {
     notFound();
@@ -51,9 +56,11 @@ export default async function EditSolutionPage({ params }: Props) {
           externalUrl: solution.externalUrl,
           tags: solution.tags,
           published: solution.published,
+          categoryId: solution.categoryId,
         }}
         submitUrl={`/api/solutions/${slug}`}
         submitMethod="PATCH"
+        categories={categories}
       />
     </div>
   );

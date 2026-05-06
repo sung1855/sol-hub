@@ -109,4 +109,25 @@ describe("SearchBar", () => {
     // sort prop 이 없으면 hidden field 를 렌더하지 않음
     expect(sortInput).toBeNull();
   });
+
+  // ─────────────────────────────
+  // category hidden field 보존
+  // ─────────────────────────────
+
+  it("category='developer-tools' 제공 시 category hidden input 이 존재하고 값이 일치한다", () => {
+    const { container } = render(
+      <SearchBar initialQ="" action="/" category="developer-tools" />
+    );
+    const catInput = container.querySelector("input[name='category'][type='hidden']");
+    expect(catInput).toBeInTheDocument();
+    expect((catInput as HTMLInputElement)?.value).toBe("developer-tools");
+  });
+
+  it("category 미제공 시 category hidden input 이 렌더되지 않는다", () => {
+    const { container } = render(
+      <SearchBar initialQ="" action="/" />
+    );
+    const catInput = container.querySelector("input[name='category'][type='hidden']");
+    expect(catInput).toBeNull();
+  });
 });

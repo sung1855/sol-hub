@@ -209,4 +209,39 @@ describe("TagFilter", () => {
     // sort=recent 는 기본값이므로 URL 에서 생략됨
     expect(href).not.toContain("sort=recent");
   });
+
+  // ─────────────────────────────
+  // category 보존 케이스
+  // ─────────────────────────────
+
+  it("category='developer-tools' 제공 시 태그 토글 링크 href 에 category 가 보존된다", () => {
+    render(
+      <TagFilter
+        allTags={["react", "3d"]}
+        selectedTags={[]}
+        baseUrl="/"
+        q=""
+        category="developer-tools"
+      />
+    );
+
+    const reactLink = screen.getByRole("link", { name: "react 태그 필터 추가" });
+    const href = reactLink.getAttribute("href") ?? "";
+    expect(href).toContain("category=developer-tools");
+  });
+
+  it("category 미제공 시 태그 토글 링크 href 에 category 파라미터가 없다", () => {
+    render(
+      <TagFilter
+        allTags={["react"]}
+        selectedTags={[]}
+        baseUrl="/"
+        q=""
+      />
+    );
+
+    const reactLink = screen.getByRole("link", { name: "react 태그 필터 추가" });
+    const href = reactLink.getAttribute("href") ?? "";
+    expect(href).not.toContain("category=");
+  });
 });

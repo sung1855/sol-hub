@@ -12,6 +12,8 @@ interface SearchBarProps {
   initialTags?: string;
   /** 현재 정렬 옵션 — 검색 시 보존 */
   sort?: "recent" | "name";
+  /** 현재 선택된 카테고리 slug — 검색 시 보존 */
+  category?: string | null;
 }
 
 /**
@@ -19,7 +21,7 @@ interface SearchBarProps {
  * page=1 hidden field로 새 검색마다 1페이지로 리셋.
  * tags hidden field로 기존 태그 필터 보존.
  */
-export function SearchBar({ initialQ, action, initialTags = "", sort }: SearchBarProps) {
+export function SearchBar({ initialQ, action, initialTags = "", sort, category }: SearchBarProps) {
   return (
     <form method="get" action={action} role="search" className="flex gap-2 w-full max-w-xl">
       {/* 새 검색 시 항상 1페이지로 리셋 */}
@@ -28,6 +30,8 @@ export function SearchBar({ initialQ, action, initialTags = "", sort }: SearchBa
       {initialTags && <input type="hidden" name="tags" value={initialTags} />}
       {/* 정렬 옵션 보존 — recent(기본)는 생략해도 동일하지만 명시적으로 전달 */}
       {sort && <input type="hidden" name="sort" value={sort} />}
+      {/* 카테고리 보존 — 검색 시 현재 카테고리 필터 유지 */}
+      {category && <input type="hidden" name="category" value={category} />}
 
       <div className="relative flex-1">
         {/* 검색 아이콘 */}

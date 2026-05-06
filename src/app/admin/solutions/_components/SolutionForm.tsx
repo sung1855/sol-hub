@@ -8,6 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { ThumbnailUploader } from "./ThumbnailUploader";
 import { MarkdownEditor } from "./MarkdownEditor";
 
@@ -23,6 +30,13 @@ interface InitialValues {
   externalUrl: string;
   tags: string[];
   published: boolean;
+  categoryId: string | null;
+}
+
+/** 카테고리 선택 옵션 */
+interface CategoryOption {
+  id: string;
+  name: string;
 }
 
 interface Props {
@@ -30,6 +44,8 @@ interface Props {
   initial?: InitialValues;
   submitUrl: string;
   submitMethod: "POST" | "PATCH";
+  /** 카테고리 목록 — 부모 서버 컴포넌트에서 prisma로 조회 후 전달 */
+  categories?: CategoryOption[];
 }
 
 // 서버로 전송하는 페이로드 타입 (null 필드 포함)
@@ -42,9 +58,10 @@ interface FormPayload {
   externalUrl: string;
   tags: string[];
   published: boolean;
+  categoryId: string | null;
 }
 
-export function SolutionForm({ mode, initial, submitUrl, submitMethod }: Props) {
+export function SolutionForm({ mode, initial, submitUrl, submitMethod, categories = [] }: Props) {
   const router = useRouter();
 
   // ──────────────────────────────────────────
@@ -61,6 +78,8 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod }: Props) 
   // tags 배열을 콤마 구분 문자열로 관리
   const [tagsRaw, setTagsRaw] = useState(initial?.tags?.join(", ") ?? "");
   const [published, setPublished] = useState(initial?.published ?? true);
+  // categoryId: "" = 미분류, 실제 ID = 선택된 카테고리
+  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
 
   // 에러 상태
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
@@ -90,6 +109,8 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod }: Props) 
       externalUrl,
       tags,
       published,
+      // 빈 문자열(미분류 선택)이면 null로 변환 — backend가 null을 받아 미분류로 처리
+      categoryId: categoryId || null,
     };
 
     // create 모드: slug 필수 포함 / edit 모드: slug가 변경된 경우에만 포함
@@ -265,6 +286,34 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod }: Props) 
           </p>
         )}
       </div>
+
+      {/* 카테고리 셀렉트 */}
+      {categories.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="categoryId">카테고리</Label>
+          <Select
+            value={categoryId}
+            onValueChange={(v) => setCategoryId(v)}
+            name="categoryId"
+          >
+            <SelectTrigger id="categoryId" aria-label="카테고리 선택">
+              <SelectValue placeholder="(미분류)" />
+            </SelectTrigger>
+            <SelectContent>
+              {/* 미분류 옵션 — 빈 문자열, backend에서 null로 처리 */}
+              <SelectItem value="">(미분류)</SelectItem>
+              {categories.map((cat) => (
+                <SelectItem key={cat.id} value={cat.id}>
+                  {cat.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {fieldErrors.categoryId?.[0] && (
+            <p className="text-sm text-red-700">{fieldErrors.categoryId[0]}</p>
+          )}
+        </div>
+      )}
 
       {/* 태그 */}
       <div className="flex flex-col gap-1.5">

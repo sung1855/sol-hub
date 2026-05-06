@@ -167,4 +167,24 @@ describe("Pagination", () => {
     );
     expect(nextSpan).toBeInTheDocument();
   });
+
+  // ─────────────────────────────
+  // category 보존 케이스
+  // ─────────────────────────────
+
+  it("query에 category='developer-tools' 포함 시 페이지 링크 href 에 category 가 보존된다", () => {
+    render(
+      <Pagination
+        page={1}
+        pageCount={5}
+        baseUrl="/"
+        query={{ category: "developer-tools" }}
+      />
+    );
+
+    const link2 = screen.getByRole("link", { name: "2페이지" });
+    const href = link2.getAttribute("href") ?? "";
+    expect(href).toContain("category=developer-tools");
+    expect(href).toContain("page=2");
+  });
 });

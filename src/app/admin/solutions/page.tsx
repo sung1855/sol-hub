@@ -1,6 +1,6 @@
 // src/app/admin/solutions/page.tsx
 // 솔루션 관리 목록 페이지 — 서버 컴포넌트, Prisma 직접 조회
-// 검색(q), 태그 필터(tags), 페이지네이션(page) URL 파라미터 지원
+// 검색(q), 태그 필터(tags), 카테고리 필터(category), 페이지네이션(page) URL 파라미터 지원
 import Link from "next/link";
 import Image from "next/image";
 import { Prisma } from "@prisma/client";
@@ -19,6 +19,7 @@ import {
 import { SearchBar } from "@/components/SearchBar";
 import { SortSelect } from "@/components/SortSelect";
 import { TagFilter } from "@/components/TagFilter";
+import { CategoryFilter } from "@/components/CategoryFilter";
 import { Pagination } from "@/components/Pagination";
 import { DeleteSolutionButton } from "./_components/DeleteSolutionButton";
 
@@ -40,6 +41,18 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
   const rawParams = await searchParams;
   const { q, tags, page, sort } = parseListQuery(rawParams);
 
+  // category 파라미터 추출 — slug 문자열 또는 null
+  const categoryParam = rawParams["category"];
+  const category = typeof categoryParam === "string" && categoryParam.trim()
+    ? categoryParam.trim()
+    : null;
+
+  // 카테고리 목록 조회 (sortOrder asc)
+  const categories = await prisma.category.findMany({
+    orderBy: { sortOrder: "asc" },
+    select: { slug: true, name: true },
+  });
+
   // 어드민: published 필터 없이 전체 조회
   const where: Prisma.SolutionWhereInput = {
     AND: [
@@ -56,6 +69,8 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
         : []),
       // 태그 필터: 모든 선택 태그를 포함하는 항목만
       ...(tags.length > 0 ? [{ tags: { hasEvery: tags } }] : []),
+      // 카테고리 필터: category slug 매칭
+      ...(category ? [{ category: { slug: category } }] : []),
     ],
   };
 
@@ -65,7 +80,7 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
       ? { title: "asc" as const }
       : { createdAt: "desc" as const };
 
-  // 목록 + 전체 건수 트랜잭션으로 동시 조회
+  // 목록 + 전체 건수 트랜잭션으로 동시 조회 — category join 포함
   const [solutions, total] = await prisma.$transaction([
     prisma.solution.findMany({
       where,
@@ -79,6 +94,9 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
         thumbnailUrl: true,
         published: true,
         createdAt: true,
+        category: {
+          select: { name: true, slug: true },
+        },
       },
     }),
     prisma.solution.count({ where }),
@@ -92,12 +110,13 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
   });
   const allTags = Array.from(new Set(tagAgg.flatMap((s) => s.tags))).sort();
 
-  // Pagination에 전달할 query 파라미터 (q, tags, sort 보존)
+  // Pagination에 전달할 query 파라미터 (q, tags, sort, category 보존)
   const paginationQuery: Record<string, string> = {};
   if (q) paginationQuery.q = q;
   if (tags.length > 0) paginationQuery.tags = tags.join(",");
   // sort=recent 은 기본값이므로 name일 때만 포함
   if (sort === "name") paginationQuery.sort = sort;
+  if (category) paginationQuery.category = category;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
@@ -116,6 +135,7 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
           action="/admin/solutions"
           initialTags={tags.join(",")}
           sort={sort}
+          category={category}
         />
         <SortSelect
           initial={sort}
@@ -124,6 +144,18 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
           tags={tags.join(",")}
         />
       </div>
+
+      {/* 카테고리 필터 */}
+      {categories.length > 0 && (
+        <div className="mb-4">
+          <CategoryFilter
+            categories={categories}
+            selected={category}
+            baseUrl="/admin/solutions"
+            query={{ q: q || undefined, tags: tags.length > 0 ? tags.join(",") : undefined, sort }}
+          />
+        </div>
+      )}
 
       {/* 태그 필터 */}
       {allTags.length > 0 && (
@@ -134,6 +166,7 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
             baseUrl="/admin/solutions"
             q={q}
             sort={sort}
+            category={category}
           />
         </div>
       )}
@@ -168,6 +201,7 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
                 <TableHead className="w-[60px]">썸네일</TableHead>
                 <TableHead>제목</TableHead>
                 <TableHead>슬러그</TableHead>
+                <TableHead className="w-[120px]">카테고리</TableHead>
                 <TableHead className="w-[80px]">공개</TableHead>
                 <TableHead className="w-[120px]">생성일</TableHead>
                 <TableHead className="w-[160px] text-right">액션</TableHead>
@@ -206,6 +240,17 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
                   {/* 슬러그 */}
                   <TableCell className="text-muted-foreground font-mono text-xs">
                     {solution.slug}
+                  </TableCell>
+
+                  {/* 카테고리 */}
+                  <TableCell className="text-muted-foreground text-xs">
+                    {solution.category ? (
+                      <Badge variant="outline" className="text-xs">
+                        {solution.category.name}
+                      </Badge>
+                    ) : (
+                      <span className="text-slate-400 dark:text-slate-600">—</span>
+                    )}
                   </TableCell>
 
                   {/* 공개 여부 배지 */}

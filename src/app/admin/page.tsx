@@ -47,6 +47,23 @@ export default async function AdminPage() {
         </CardContent>
       </Card>
 
+      {/* 카테고리 관리 카드 — EDITOR에게는 표시 안 함 */}
+      {session.user.role !== "EDITOR" && (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle className="text-base">카테고리</CardTitle>
+            <CardDescription>
+              솔루션 분류 카테고리를 추가/편집/삭제합니다.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild variant="outline">
+              <Link href="/admin/categories">카테고리 목록 보기</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {/* 관리자 계정 관리 카드 */}
       <Card className="mb-6">
         <CardHeader>
