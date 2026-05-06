@@ -47,9 +47,14 @@ test.describe.serial("SolutionAsset 관리 + 공개 갤러리", () => {
       sharedPage.getByRole("heading", { name: "추가 스크린샷" })
     ).toBeVisible({ timeout: 10_000 });
 
-    // 시드에서 추가한 caption 2건 확인
-    await expect(sharedPage.getByDisplayValue("도면 평면도")).toBeVisible();
-    await expect(sharedPage.getByDisplayValue("이슈 핀 예시")).toBeVisible();
+    // 시드에서 추가한 caption 2건 확인 — input value selector 사용
+    // (Playwright Page에 getByDisplayValue가 없어 CSS attribute selector로 대체)
+    await expect(
+      sharedPage.locator('input[value="도면 평면도"]')
+    ).toBeVisible();
+    await expect(
+      sharedPage.locator('input[value="이슈 핀 예시"]')
+    ).toBeVisible();
   });
 
   // ─── 2. 새 이미지 업로드 후 목록에 추가됨 ────────────────────────
