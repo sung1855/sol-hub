@@ -10,11 +10,13 @@ import { AssetManager } from "../../_components/AssetManager";
 
 interface Props {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ created?: string }>;
 }
 
-export default async function EditSolutionPage({ params }: Props) {
-  // Next.js 16: params를 await로 해제
-  const { slug } = await params;
+export default async function EditSolutionPage({ params, searchParams }: Props) {
+  // Next.js 16: params/searchParams 모두 await 필요
+  const [{ slug }, { created }] = await Promise.all([params, searchParams]);
+  const justCreated = created === "1";
 
   // 편집 대상 솔루션(asset 포함)과 카테고리 목록을 병렬 조회
   const [solution, categories] = await Promise.all([
@@ -48,6 +50,17 @@ export default async function EditSolutionPage({ params }: Props) {
       <h1 className="text-2xl font-bold text-foreground mb-8">
         솔루션 편집: {solution.title}
       </h1>
+
+      {/* 생성 직후 진입 시 — 추가 스크린샷 등록 안내 (SolutionForm가 ?created=1 쿼리로 진입 표시) */}
+      {justCreated && (
+        <div
+          role="status"
+          className="mb-8 rounded-md border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-300"
+        >
+          솔루션이 등록되었습니다. 아래 <strong>추가 스크린샷</strong> 영역에서 이미지를
+          더 등록할 수 있습니다.
+        </div>
+      )}
 
       {/* 솔루션 기본 정보 폼 */}
       <SolutionForm

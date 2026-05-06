@@ -131,7 +131,15 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
       });
 
       if (res.ok) {
-        router.push("/admin/solutions");
+        // create 모드는 응답에서 새 slug를 읽어 편집 페이지로 직행 — 거기서 추가 스크린샷 등록
+        // edit 모드는 기존대로 목록으로 복귀
+        if (mode === "create") {
+          const json = await res.json().catch(() => ({}));
+          const newSlug = json?.data?.slug ?? slug;
+          router.push(`/admin/solutions/${newSlug}/edit?created=1`);
+        } else {
+          router.push("/admin/solutions");
+        }
         router.refresh();
         return;
       }
