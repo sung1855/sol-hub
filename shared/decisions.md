@@ -632,3 +632,40 @@ export interface ImageStorage {
 - AWS SDK 도입 비용이 부담스러우면 R2 단독 또는 자체 MinIO 인스턴스로 시작.
 
 ---
+
+## ADR-0017 — Rate Limit 어댑터: Upstash Redis 도입 (M2-9)
+
+- **일자**: 2026-04-24
+- **상태**: Accepted
+- **참여**: Backend (구현), Security (정책 공동 소유)
+- **결정**: `src/lib/rateLimit.ts`의 인메모리 슬라이딩 윈도우를 **환경변수 토글** 방식으로 Upstash Redis 어댑터와 공존시킨다. `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` 두 변수가 모두 설정될 때만 Upstash 어댑터가 활성화된다. 미설정(또는 한 변수만 설정) 시 기존 인메모리 슬라이딩 윈도우로 안전 폴백.
+
+### 주요 변경
+
+| 항목 | 내용 |
+|---|---|
+| `checkRateLimit` 시그니처 | **동기 → 비동기** (`Promise<RateLimitResult>`) — Breaking change |
+| 호출부 | `src/proxy.ts` 4곳, `src/lib/auth.ts` 2곳 모두 `await` 추가 |
+| Upstash 어댑터 | `@upstash/ratelimit` `slidingWindow`, prefix `sol-hub:rl`, (limit, windowMs) 별 인스턴스 캐시 |
+| 인메모리 fallback | 기존 `MAX_BUCKETS=10_000` 가드 포함, 동작 동일 |
+| 신규 의존성 | `@upstash/ratelimit`, `@upstash/redis` (production dependencies) |
+
+### 결정 근거
+
+- SECURITY_NOTES §3.1 "M3+에서 Upstash로 교체" 항목을 M2-9에서 선제 완료.
+- 멀티 인스턴스(서버리스 함수, 복수 Pod) 환경에서 인메모리 카운터는 인스턴스별 독립 상태라 실효 rate limit이 `limit × 인스턴스 수`로 희석됨. Upstash Redis 공유 카운터로 이를 해소.
+- 환경변수 토글로 단일 인스턴스 운영은 추가 비용 없이 기존 인메모리 사용 가능.
+
+### 환경변수 분기 정책
+
+| 상태 | 드라이버 |
+|---|---|
+| 두 변수 모두 설정 | Upstash Redis slidingWindow |
+| 한 변수만 설정 또는 미설정 | 인메모리 slidingWindow (기존 동작) |
+
+### 되돌릴 조건
+
+- Upstash 가용성 문제(다운타임, 응답 지연)가 발생하면 두 환경변수를 제거하거나 비워두면 자동으로 인메모리 fallback으로 전환 — 코드 변경 불필요.
+- `@upstash/ratelimit` / `@upstash/redis` API가 Next.js 메이저 업그레이드에서 비호환됨이 확인되면 본 ADR을 Superseded 처리하고 대안(예: `ioredis` + 자체 Lua 스크립트) 재평가.
+
+---

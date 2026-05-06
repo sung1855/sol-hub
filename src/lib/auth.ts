@@ -33,7 +33,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         // 이메일 단위 rate limit — IP 우회 시 계정별 2차 방어 (SECURITY_NOTES §3.2)
         // IP 한도(10/15min)보다 낮은 5회/15min 설정
-        const emailRateLimit = checkRateLimit(`login-email:${email}`, 5, 15 * 60 * 1000);
+        const emailRateLimit = await checkRateLimit(`login-email:${email}`, 5, 15 * 60 * 1000);
         if (!emailRateLimit.ok) {
           // 정보 누출 방지 — 인증 실패와 동일하게 null 반환
           const emailMasked = email.replace(/(.{2}).+(@.+)/, "$1***$2");
@@ -53,7 +53,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           audit("auth.login.failure", { emailMasked, reason: "invalid_password" });
 
           // 짧은 윈도우(60초) 내 임계 초과 시 알림 발송 — 브루트포스 조기 감지 (M2-8)
-          const alertRateLimit = checkRateLimit(
+          const alertRateLimit = await checkRateLimit(
             `login-alert:${email}`,
             ALERT_FAILURE_LIMIT,
             ALERT_FAILURE_WINDOW_MS

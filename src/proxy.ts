@@ -140,7 +140,7 @@ export async function proxy(req: NextRequest) {
   // ────────────────────────────────────────
   if (pathname === "/api/auth/callback/credentials" && req.method === "POST") {
     const key = `login:${ip}`;
-    const result = checkRateLimit(key, LOGIN_LIMIT, LOGIN_WINDOW_MS);
+    const result = await checkRateLimit(key, LOGIN_LIMIT, LOGIN_WINDOW_MS);
     if (!result.ok) {
       return tooManyRequests(result.resetMs, pathname, ip);
     }
@@ -170,7 +170,7 @@ export async function proxy(req: NextRequest) {
     }
 
     const key = `solutions-write:${ip}`;
-    const result = checkRateLimit(key, SOLUTIONS_WRITE_LIMIT, SOLUTIONS_WINDOW_MS);
+    const result = await checkRateLimit(key, SOLUTIONS_WRITE_LIMIT, SOLUTIONS_WINDOW_MS);
     if (!result.ok) {
       return tooManyRequests(result.resetMs, pathname, ip);
     }
@@ -192,7 +192,7 @@ export async function proxy(req: NextRequest) {
     }
 
     const key = `admins:${ip}`;
-    const result = checkRateLimit(key, ADMINS_LIMIT, ADMINS_WINDOW_MS);
+    const result = await checkRateLimit(key, ADMINS_LIMIT, ADMINS_WINDOW_MS);
     if (!result.ok) {
       return tooManyRequests(result.resetMs, pathname, ip);
     }
@@ -213,7 +213,7 @@ export async function proxy(req: NextRequest) {
     }
 
     const key = `uploads:${ip}`;
-    const result = checkRateLimit(key, UPLOADS_LIMIT, UPLOADS_WINDOW_MS);
+    const result = await checkRateLimit(key, UPLOADS_LIMIT, UPLOADS_WINDOW_MS);
     if (!result.ok) {
       return tooManyRequests(result.resetMs, pathname, ip);
     }
