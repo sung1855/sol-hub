@@ -1,7 +1,7 @@
 "use client";
 // src/app/admin/solutions/_components/MarkdownEditor.tsx
-// Markdown 편집기 — 편집/미리보기 탭 + 본문 이미지 삽입 도우미
-import { useRef, useState } from "react";
+// Markdown 편집기 — 편집 / 분할 / 미리보기 3-state 탭 + 본문 이미지 삽입 도우미
+import { useEffect, useRef, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 
@@ -9,6 +9,12 @@ import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 const MAX_BYTES = 2 * 1024 * 1024;
 // 허용 MIME 타입
 const ALLOWED_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+
+// localStorage 키
+const STORAGE_KEY = "sol-hub-mdeditor-mode";
+
+// 편집기 모드 타입 — edit(편집 전용) / split(좌우 분할) / preview(미리보기 전용)
+type Mode = "edit" | "split" | "preview";
 
 interface Props {
   value: string;
@@ -19,8 +25,13 @@ interface Props {
 }
 
 export function MarkdownEditor({ value, onChange, id }: Props) {
-  // 편집/미리보기 모드 상태
-  const [mode, setMode] = useState<"edit" | "preview">("edit");
+  // 3-state 모드 상태 — localStorage에서 마지막 모드 복원, 기본값 edit
+  const [mode, setMode] = useState<Mode>(() => {
+    if (typeof window === "undefined") return "edit";
+    const saved = localStorage.getItem(STORAGE_KEY) as Mode | null;
+    return saved && ["edit", "split", "preview"].includes(saved) ? saved : "edit";
+  });
+
   // 이미지 업로드 상태
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -29,6 +40,15 @@ export function MarkdownEditor({ value, onChange, id }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   // 파일 input DOM 참조
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 모드 변경 시 localStorage에 저장
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, mode);
+    } catch {
+      // localStorage 접근 실패 시 무시
+    }
+  }, [mode]);
 
   // 이미지 삽입 핸들러 — 파일 선택 → 업로드 → 커서 위치에 Markdown 토큰 삽입
   async function handleImageInsert(e: React.ChangeEvent<HTMLInputElement>) {
@@ -88,39 +108,52 @@ export function MarkdownEditor({ value, onChange, id }: Props) {
     }
   }
 
+  // 탭 버튼 공통 클래스 계산 — 활성/비활성 스타일 분기
+  function tabClass(target: Mode) {
+    return `px-3 py-1.5 text-sm font-medium rounded-t-md transition-colors ${
+      mode === target
+        ? "bg-white dark:bg-slate-900 border border-b-white dark:border-b-slate-900 border-slate-200 dark:border-slate-700 -mb-px text-slate-900 dark:text-slate-50"
+        : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+    }`;
+  }
+
+  // 편집 영역 표시 여부 — edit 또는 split 모드
+  const showEdit = mode === "edit" || mode === "split";
+  // 미리보기 영역 표시 여부 — preview 또는 split 모드
+  const showPreview = mode === "preview" || mode === "split";
+
   return (
     <div className="flex flex-col gap-2">
-      {/* 탭 — 편집 / 미리보기 전환 */}
-      {/* 탭 보더 — 다크 변형 */}
+      {/* 탭 — 편집 / 분할 / 미리보기 3-state 전환 */}
       <div className="flex gap-1 border-b border-slate-200 dark:border-slate-700">
         <button
           type="button"
           onClick={() => setMode("edit")}
-          className={`px-3 py-1.5 text-sm font-medium rounded-t-md transition-colors ${
-            mode === "edit"
-              ? "bg-white dark:bg-slate-900 border border-b-white dark:border-b-slate-900 border-slate-200 dark:border-slate-700 -mb-px text-slate-900 dark:text-slate-50"
-              : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
-          }`}
+          className={tabClass("edit")}
           aria-pressed={mode === "edit"}
         >
           편집
         </button>
         <button
           type="button"
+          onClick={() => setMode("split")}
+          className={tabClass("split")}
+          aria-pressed={mode === "split"}
+        >
+          분할
+        </button>
+        <button
+          type="button"
           onClick={() => setMode("preview")}
-          className={`px-3 py-1.5 text-sm font-medium rounded-t-md transition-colors ${
-            mode === "preview"
-              ? "bg-white dark:bg-slate-900 border border-b-white dark:border-b-slate-900 border-slate-200 dark:border-slate-700 -mb-px text-slate-900 dark:text-slate-50"
-              : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
-          }`}
+          className={tabClass("preview")}
           aria-pressed={mode === "preview"}
         >
           미리보기
         </button>
       </div>
 
-      {/* 툴바 — 이미지 삽입 도우미 (편집 모드에서만 표시) */}
-      {mode === "edit" && (
+      {/* 툴바 — 이미지 삽입 도우미 (편집 영역이 보일 때만 표시) */}
+      {showEdit && (
         <div className="flex items-center gap-3">
           {/* 숨겨진 파일 input — 버튼 클릭으로 트리거 */}
           <input
@@ -167,31 +200,47 @@ export function MarkdownEditor({ value, onChange, id }: Props) {
         </div>
       )}
 
-      {/* 편집 영역 / 미리보기 영역 */}
-      {mode === "edit" ? (
-        <Textarea
-          ref={textareaRef}
-          id={id}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          rows={10}
-          maxLength={50000}
-          placeholder="Markdown 형식으로 작성할 수 있습니다."
-          className="font-mono resize-y"
-        />
-      ) : (
-        // 미리보기 패널 — 다크 변형
-        <div className="p-4 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 min-h-[200px]">
-          {value.trim() ? (
-            <MarkdownRenderer source={value} />
-          ) : (
-            // 내용 없을 때 안내 문구
-            <p className="text-sm text-slate-400 dark:text-slate-500">
-              미리보기할 내용이 없습니다. 편집 탭에서 Markdown을 입력하세요.
-            </p>
-          )}
-        </div>
-      )}
+      {/* 편집/분할/미리보기 레이아웃 컨테이너 */}
+      {/* split 모드: md 이상에서 좌우 50/50 그리드, md 미만에서 자연 stacked */}
+      <div
+        className={
+          mode === "split"
+            ? "grid gap-4 md:grid-cols-2"
+            : "flex flex-col"
+        }
+      >
+        {/* 편집 영역 — edit 또는 split 모드에서 표시 */}
+        {showEdit && (
+          <Textarea
+            ref={textareaRef}
+            id={id}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            rows={10}
+            maxLength={50000}
+            placeholder="Markdown 형식으로 작성할 수 있습니다."
+            className="font-mono resize-y min-h-[300px] max-h-[60vh] overflow-auto"
+          />
+        )}
+
+        {/* 미리보기 영역 — preview 또는 split 모드에서 표시 */}
+        {showPreview && (
+          // 미리보기 패널 — 다크 변형
+          <div
+            data-testid="markdown-preview-panel"
+            className="p-4 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 min-h-[300px] max-h-[60vh] overflow-auto"
+          >
+            {value.trim() ? (
+              <MarkdownRenderer source={value} />
+            ) : (
+              // 내용 없을 때 안내 문구
+              <p className="text-sm text-slate-400 dark:text-slate-500">
+                미리보기할 내용이 없습니다. 편집 탭에서 Markdown을 입력하세요.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

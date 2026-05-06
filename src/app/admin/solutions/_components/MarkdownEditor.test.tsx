@@ -66,6 +66,11 @@ function triggerFileInput(file: File) {
 // ─── 케이스 1~3: 탭 토글 ─────────────────────────────────────────────────────
 
 describe("MarkdownEditor — 탭 토글", () => {
+  // localStorage 초기화 — 각 테스트가 독립적으로 실행되도록
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
   it("케이스 1: 초기 렌더 — 편집 탭 활성, textarea 보임, 미리보기 영역 없음", () => {
     // 초기 상태는 편집 모드여야 하고 value 가 textarea 에 반영돼야 한다
     renderEditor("hello world");
@@ -108,6 +113,10 @@ describe("MarkdownEditor — 탭 토글", () => {
 // ─── 케이스 4: onChange 호출 ──────────────────────────────────────────────────
 
 describe("MarkdownEditor — textarea 입력", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
   it("케이스 4: textarea 에 입력하면 onChange 가 새 값으로 호출된다", () => {
     // fireEvent.change 로 textarea 값을 변경하면 onChange 가 호출돼야 한다
     const onChange = vi.fn();
@@ -126,6 +135,7 @@ describe("MarkdownEditor — 이미지 삽입", () => {
   // fetch 를 전역 stub 으로 교체 — 각 케이스에서 mockResolvedValue 로 재정의
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());
+    localStorage.clear();
   });
 
   afterEach(() => {
@@ -284,6 +294,10 @@ describe("MarkdownEditor — 이미지 삽입", () => {
 // ─── 케이스 11: errorMessages prop ───────────────────────────────────────────
 
 describe("MarkdownEditor — errorMessages prop", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
   it("케이스 11: errorMessages prop 은 MarkdownEditor 가 직접 렌더하지 않고 부모(SolutionForm)가 표시하므로 SKIP — prop 이 받아들여지기만 하면 된다", () => {
     // MarkdownEditor 는 errorMessages 를 직접 렌더하지 않음
     // (SolutionForm 이 fieldErrors.description?.[0] 을 별도 <p> 로 표시)
@@ -297,5 +311,69 @@ describe("MarkdownEditor — errorMessages prop", () => {
         />
       )
     ).not.toThrow();
+  });
+});
+
+// ─── 케이스 12~15: 3-state 모드 (split) ────────────────────────────────────
+
+describe("MarkdownEditor — 3-state split 모드", () => {
+  // 각 테스트 전 localStorage 초기화
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("케이스 12: 분할 탭 클릭 → textarea 와 미리보기 컨테이너 둘 다 표시된다", () => {
+    // 분할 모드는 편집 영역과 미리보기 영역을 동시에 렌더해야 한다
+    renderEditor("## 제목");
+
+    fireEvent.click(screen.getByRole("button", { name: "분할" }));
+
+    // textarea (편집 영역) 가 보여야 한다
+    expect(screen.getByRole("textbox")).toBeInTheDocument();
+
+    // 미리보기 영역(MarkdownRenderer 스텁)도 보여야 한다
+    expect(screen.getByTestId("markdown-preview")).toBeInTheDocument();
+
+    // 미리보기 패널 래퍼도 존재해야 한다
+    expect(screen.getByTestId("markdown-preview-panel")).toBeInTheDocument();
+  });
+
+  it("케이스 13: localStorage 에 마지막 모드가 저장된다", () => {
+    // split 탭 클릭 후 localStorage 에 'split' 이 저장돼야 한다
+    renderEditor();
+
+    fireEvent.click(screen.getByRole("button", { name: "분할" }));
+    expect(localStorage.getItem("sol-hub-mdeditor-mode")).toBe("split");
+
+    fireEvent.click(screen.getByRole("button", { name: "미리보기" }));
+    expect(localStorage.getItem("sol-hub-mdeditor-mode")).toBe("preview");
+
+    fireEvent.click(screen.getByRole("button", { name: "편집" }));
+    expect(localStorage.getItem("sol-hub-mdeditor-mode")).toBe("edit");
+  });
+
+  it("케이스 14: 마운트 시 localStorage 에서 모드를 복원한다", () => {
+    // localStorage 에 'split' 이 저장된 상태에서 마운트하면
+    // 분할 모드로 시작해야 한다
+    localStorage.setItem("sol-hub-mdeditor-mode", "split");
+
+    renderEditor("복원 테스트");
+
+    // 편집 영역과 미리보기 영역 모두 렌더돼야 한다
+    expect(screen.getByRole("textbox")).toBeInTheDocument();
+    expect(screen.getByTestId("markdown-preview")).toBeInTheDocument();
+  });
+
+  it("케이스 15: localStorage 에 잘못된 값('foo')이 있으면 edit 모드로 폴백한다", () => {
+    // 유효하지 않은 모드 값이 저장된 경우 기본값 edit 으로 시작해야 한다
+    localStorage.setItem("sol-hub-mdeditor-mode", "foo");
+
+    renderEditor("폴백 테스트");
+
+    // textarea 가 보여야 한다 (edit 모드)
+    expect(screen.getByRole("textbox")).toBeInTheDocument();
+
+    // 미리보기 영역은 없어야 한다
+    expect(screen.queryByTestId("markdown-preview")).toBeNull();
   });
 });
