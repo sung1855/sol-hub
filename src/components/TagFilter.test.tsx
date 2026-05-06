@@ -45,23 +45,25 @@ describe("TagFilter", () => {
   // 선택 스타일 검증
   // ─────────────────────────────
 
-  it("선택된 태그('react') 칩에 bg-indigo-600 클래스가 포함된다", () => {
+  it("선택된 태그('react') 칩에 emerald 강조 배경(bg-emerald-50)이 포함된다", () => {
     render(<TagFilter {...defaultProps} />);
 
     // aria-pressed="true" 인 react 태그 링크를 찾아 스타일 검증
+    // 카테고리(indigo)와 시각적으로 분리하기 위해 태그는 emerald 톤 사용
     const reactLink = screen.getByRole("link", {
       name: "react 태그 필터 해제",
     });
-    expect(reactLink.className).toContain("bg-indigo-600");
+    expect(reactLink.className).toContain("bg-emerald-50");
   });
 
-  it("미선택 태그('3d') 칩에 bg-indigo-600 클래스가 없다", () => {
+  it("미선택 태그('3d') 칩은 emerald 배경이 없고 점선 테두리(border-dashed)만 가진다", () => {
     render(<TagFilter {...defaultProps} />);
 
     const tag3dLink = screen.getByRole("link", {
       name: "3d 태그 필터 추가",
     });
-    expect(tag3dLink.className).not.toContain("bg-indigo-600");
+    expect(tag3dLink.className).not.toContain("bg-emerald-50");
+    expect(tag3dLink.className).toContain("border-dashed");
   });
 
   it("선택된 태그에는 aria-pressed='true' 속성이 있다", () => {

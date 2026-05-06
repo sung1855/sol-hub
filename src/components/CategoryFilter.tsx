@@ -46,6 +46,11 @@ export function CategoryFilter({
 }: CategoryFilterProps) {
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="카테고리 필터">
+      {/* "카테고리" 라벨 — 태그(emerald, outlined)와 시각적으로 분리 */}
+      <span className="text-xs font-medium text-slate-500 dark:text-slate-400 mr-1">
+        카테고리
+      </span>
+
       {/* 전체 칩 — category 파라미터 없는 URL */}
       <Link
         href={buildUrl(baseUrl, null, query)}

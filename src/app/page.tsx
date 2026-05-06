@@ -81,12 +81,19 @@ export default async function Home({ searchParams }: PageProps) {
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-  // TagFilter용: 공개된 모든 솔루션의 태그 합집합 집계
+  // TagFilter용: 공개된 모든 솔루션의 태그 집계
+  // 사용 빈도 desc로 정렬 — TagFilter가 상위 N개만 노출하므로 인기 태그 우선
   const tagAgg = await prisma.solution.findMany({
     where: { published: true },
     select: { tags: true },
   });
-  const allTags = Array.from(new Set(tagAgg.flatMap((s) => s.tags))).sort();
+  const tagCounts = new Map<string, number>();
+  for (const s of tagAgg) {
+    for (const t of s.tags) tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
+  }
+  const allTags = Array.from(tagCounts.entries())
+    .sort(([a, ca], [b, cb]) => cb - ca || a.localeCompare(b))
+    .map(([tag]) => tag);
 
   // Pagination에 전달할 query 파라미터 (q, tags, category 보존)
   const paginationQuery: Record<string, string> = {};
