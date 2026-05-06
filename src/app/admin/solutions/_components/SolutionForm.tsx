@@ -78,8 +78,10 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
   // tags 배열을 콤마 구분 문자열로 관리
   const [tagsRaw, setTagsRaw] = useState(initial?.tags?.join(", ") ?? "");
   const [published, setPublished] = useState(initial?.published ?? true);
-  // categoryId: "" = 미분류, 실제 ID = 선택된 카테고리
-  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? "");
+  // categoryId: "__none__" = 미분류 sentinel, 실제 ID = 선택된 카테고리
+  // Radix UI SelectItem은 value=""를 허용하지 않으므로 명시적 sentinel 사용
+  const NONE_SENTINEL = "__none__";
+  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? NONE_SENTINEL);
 
   // 에러 상태
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
@@ -109,8 +111,8 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
       externalUrl,
       tags,
       published,
-      // 빈 문자열(미분류 선택)이면 null로 변환 — backend가 null을 받아 미분류로 처리
-      categoryId: categoryId || null,
+      // sentinel("__none__") 또는 빈 문자열이면 null로 변환 — backend가 null을 받아 미분류로 처리
+      categoryId: categoryId === NONE_SENTINEL || !categoryId ? null : categoryId,
     };
 
     // create 모드: slug 필수 포함 / edit 모드: slug가 변경된 경우에만 포함
@@ -300,8 +302,8 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
               <SelectValue placeholder="(미분류)" />
             </SelectTrigger>
             <SelectContent>
-              {/* 미분류 옵션 — 빈 문자열, backend에서 null로 처리 */}
-              <SelectItem value="">(미분류)</SelectItem>
+              {/* 미분류 옵션 — sentinel "__none__", 제출 시 null로 변환 */}
+              <SelectItem value={NONE_SENTINEL}>(미분류)</SelectItem>
               {categories.map((cat) => (
                 <SelectItem key={cat.id} value={cat.id}>
                   {cat.name}
