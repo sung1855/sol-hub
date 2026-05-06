@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* @tailwindcss/typography — M2-10 prose 클래스 활성화 */
+@plugin "@tailwindcss/typography";
 
 /* Tailwind v4 dark: variant를 .dark 클래스 토글에 연결 (ADR-0013).
    기본은 prefers-color-scheme이지만 ThemeToggle이 system/light/dark

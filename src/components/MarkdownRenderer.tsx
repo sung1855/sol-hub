@@ -1,5 +1,6 @@
 // ADR-0010 — react-markdown + rehype-sanitize 기반 Markdown 렌더러 (서버 컴포넌트)
 // M2-6: shiki + rehype-pretty-code 신택스 하이라이팅 추가
+// M2-10: @tailwindcss/typography prose 클래스 도입 — arbitrary descendant variant 제거
 // 처리 순서: rehypePrettyCode(shiki 색상 span 생성) → rehypeSanitize(허용 속성 필터링)
 import { MarkdownAsync } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -89,40 +90,23 @@ function isExternalUrl(href: string | undefined): boolean {
   return /^https?:\/\//i.test(href);
 }
 
-// prose 스타일 클래스 — ADR-0010 §스타일링 (typography 미사용, 직접 정의)
-// Tailwind v4 arbitrary descendant variant ([&_태그]:) 사용
-// 다크 변형 추가 — DESIGN_SYSTEM §1.2 / ADR-0013
-// M2-6: <pre>/<code> 배경색은 shiki가 inline style로 주입 — Tailwind bg 지정 제거
-//        (shiki dual-theme CSS로 .dark에서 자동 전환)
+// prose 스타일 클래스 — M2-10: @tailwindcss/typography prose 클래스로 단순화
+// prose: 기본 타이포그래피 스타일, dark:prose-invert: 다크 모드 자동 반전
+// 브랜드 링크 색상: prose-a:text-indigo-600 / hover:prose-a:text-indigo-700 (ADR-0013)
+// prose-slate: slate 톤 베이스 팔레트
+// shiki 코드블록 충돌 방지:
+//   - prose-pre:bg-transparent: shiki가 inline style로 배경색을 주입하므로 prose default 제거
+//   - prose-pre:p-0: padding을 0으로 리셋 후 globals.css shiki 스타일에 위임
+//   - not-prose는 미사용 — shiki figure 래퍼 없이 <pre> 직접 출력 시 충돌 없음
 const proseClass =
-  "text-base text-slate-700 dark:text-slate-300 leading-relaxed" +
-  // 헤딩 — 다크에서 밝은 색
-  " [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mt-8 [&_h1]:mb-4 [&_h1]:text-slate-900 dark:[&_h1]:text-slate-50" +
-  " [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:mt-6 [&_h2]:mb-3 [&_h2]:text-slate-900 dark:[&_h2]:text-slate-50" +
-  " [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:mt-5 [&_h3]:mb-2 [&_h3]:text-slate-900 dark:[&_h3]:text-slate-50" +
-  " [&_p]:my-3" +
-  // strong — 다크에서 밝은 강조
-  " [&_strong]:font-semibold [&_strong]:text-slate-900 dark:[&_strong]:text-slate-50" +
-  " [&_em]:italic" +
-  // 링크 — indigo는 라이트·다크 동일 (ADR-0013 브랜드 일관성)
-  " [&_a]:text-indigo-600 [&_a]:underline [&_a]:underline-offset-2 hover:[&_a]:text-indigo-700" +
-  " [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-3" +
-  " [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-3" +
-  " [&_li]:my-1" +
-  // blockquote — 다크 보더/텍스트
-  " [&_blockquote]:border-l-4 [&_blockquote]:border-slate-300 dark:[&_blockquote]:border-slate-600 [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-slate-600 dark:[&_blockquote]:text-slate-400 [&_blockquote]:my-4" +
-  // 인라인 코드 — shiki 비처리 코드(백틱 단일) 기본 스타일, 처리된 코드는 shiki inline style 우선
-  " [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-sm [&_code]:font-mono" +
-  // 코드 블록 pre — 레이아웃·여백만. 배경색·텍스트색은 shiki 및 globals.css dual-theme 담당
-  " [&_pre]:p-4 [&_pre]:rounded-lg [&_pre]:overflow-x-auto [&_pre]:my-4" +
-  // pre 안 code는 padding/bg를 리셋 (shiki inline style이 덮어쓰도록)
-  " [&_pre_code]:bg-transparent [&_pre_code]:p-0" +
-  // 구분선 — 다크 보더
-  " [&_hr]:border-slate-200 dark:[&_hr]:border-slate-700 [&_hr]:my-6" +
-  // 표 — 다크 보더/헤더 배경
-  " [&_table]:w-full [&_table]:my-4 [&_table]:border-collapse" +
-  " [&_th]:border [&_th]:border-slate-300 dark:[&_th]:border-slate-600 [&_th]:bg-slate-50 dark:[&_th]:bg-slate-800 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold" +
-  " [&_td]:border [&_td]:border-slate-300 dark:[&_td]:border-slate-600 [&_td]:px-3 [&_td]:py-2";
+  "prose prose-slate dark:prose-invert" +
+  // 링크 색상 — indigo-600 브랜드 일관성 (ADR-0013)
+  " prose-a:text-indigo-600 hover:prose-a:text-indigo-700" +
+  // shiki dual-theme 코드블록 충돌 방지 — prose가 주입하는 pre 배경/패딩 제거
+  // globals.css의 shiki CSS 변수(--shiki-light-bg / --shiki-dark-bg)가 실제 배경색 담당
+  " prose-pre:bg-transparent prose-pre:p-0" +
+  // pre 안 code — shiki inline style 우선 적용되도록 prose 기본 배경 리셋
+  " prose-code:before:content-none prose-code:after:content-none";
 
 interface Props {
   source: string;
