@@ -503,4 +503,43 @@ describe("solutionListQuerySchema", () => {
       expect(result.data.sort).toBe("recent");
     }
   });
+
+  // ─────────────────────────────
+  // category 슬러그 필터 (D2 추가)
+  // ─────────────────────────────
+
+  it("category 미제공 시 undefined 가 된다", () => {
+    const result = solutionListQuerySchema.safeParse({});
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.category).toBeUndefined();
+    }
+  });
+
+  it("category='developer-tools' 전달 시 그대로 통과한다", () => {
+    const result = solutionListQuerySchema.safeParse({ category: "developer-tools" });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.category).toBe("developer-tools");
+    }
+  });
+
+  it("category 가 80자를 초과하면 fail 이다", () => {
+    const result = solutionListQuerySchema.safeParse({ category: "a".repeat(81) });
+    expect(result.success).toBe(false);
+  });
+
+  it("category 에 앞뒤 공백이 있으면 trim 된다", () => {
+    const result = solutionListQuerySchema.safeParse({ category: "  productivity  " });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.category).toBe("productivity");
+    }
+  });
+
+  it("category='' 빈 문자열은 success 이고 undefined 또는 빈 문자열이 된다", () => {
+    // trim 후 빈 문자열은 optional이므로 통과
+    const result = solutionListQuerySchema.safeParse({ category: "" });
+    expect(result.success).toBe(true);
+  });
 });

@@ -16,6 +16,7 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
+
 // next-auth가 Vitest ESM 환경에서 로드 실패하므로 auth mock 처리
 vi.mock("@/lib/auth", () => ({
   auth: vi.fn().mockResolvedValue(null),
@@ -193,6 +194,39 @@ describe("GET /api/solutions", () => {
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error.code).toBe("validation_error");
+  });
+
+  it("category=developer-tools 전달 시 findMany 가 category.slug 조건을 받는다", async () => {
+    setupTransaction([], 0);
+
+    await GET(new NextRequest("http://test/api/solutions?category=developer-tools"));
+
+    const findManyCallArgs = mockFindMany.mock.calls[0][0];
+    // where에 category: { slug: "developer-tools" } 가 포함되어야 함
+    expect(findManyCallArgs.where).toMatchObject({
+      category: { slug: "developer-tools" },
+    });
+  });
+
+  it("category 파라미터 미전달 시 category 조건이 where 에 없다", async () => {
+    setupTransaction([], 0);
+
+    await GET(new NextRequest("http://test/api/solutions"));
+
+    const findManyCallArgs = mockFindMany.mock.calls[0][0];
+    // category 키 자체가 없어야 함 (undefined 또는 key 없음)
+    expect(findManyCallArgs.where).not.toHaveProperty("category");
+  });
+
+  it("존재하지 않는 category slug 전달 시 빈 배열과 total=0 을 반환한다", async () => {
+    setupTransaction([], 0);
+
+    const res = await GET(new NextRequest("http://test/api/solutions?category=nonexistent-slug"));
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.items).toEqual([]);
+    expect(body.total).toBe(0);
   });
 });
 

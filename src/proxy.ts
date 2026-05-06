@@ -55,6 +55,10 @@ const SOLUTIONS_WINDOW_MS = 60 * 60 * 1000;
 const ADMINS_LIMIT = 60;
 const ADMINS_WINDOW_MS = 60 * 60 * 1000;
 
+/** categories CRUD: 60회 / 1시간 */
+const CATEGORIES_LIMIT = 60;
+const CATEGORIES_WINDOW_MS = 60 * 60 * 1000;
+
 /** uploads: 20회 / 1시간 */
 const UPLOADS_LIMIT = 20;
 const UPLOADS_WINDOW_MS = 60 * 60 * 1000;
@@ -211,6 +215,37 @@ export async function proxy(req: NextRequest) {
   }
 
   // ────────────────────────────────────────
+  // 5-b. /api/categories GET — 공개 읽기, 통과
+  // ────────────────────────────────────────
+  if (pathname.startsWith("/api/categories") && req.method === "GET") {
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
+
+  // ────────────────────────────────────────
+  // 5-c. /api/categories POST/PATCH/DELETE — JWT + SUPERADMIN/ADMIN 검증 + rate limit
+  // ────────────────────────────────────────
+  if (
+    pathname.startsWith("/api/categories") &&
+    ["POST", "PATCH", "DELETE"].includes(req.method)
+  ) {
+    const token = await getToken({
+      req,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+    if (!token || !isValidRole(token.role)) {
+      return unauthorized();
+    }
+
+    const key = `categories:${ip}`;
+    const result = await checkRateLimit(key, CATEGORIES_LIMIT, CATEGORIES_WINDOW_MS);
+    if (!result.ok) {
+      return tooManyRequests(result.resetMs, pathname, ip);
+    }
+
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
+
+  // ────────────────────────────────────────
   // 6. /api/uploads/* — JWT 검증 + rate limit
   // ────────────────────────────────────────
   if (pathname.startsWith("/api/uploads")) {
@@ -262,6 +297,7 @@ export const config = {
     "/api/solutions/:path*",
     "/api/uploads/:path*",
     "/api/admins/:path*",
+    "/api/categories/:path*",
     "/api/auth/callback/credentials",
   ],
 };

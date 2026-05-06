@@ -4,7 +4,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { solutionCreateSchema, solutionListQuerySchema } from "@/lib/validators/solution";
+import {
+  solutionCreateSchema,
+  solutionListQuerySchema,
+} from "@/lib/validators/solution";
 import { audit, logger } from "@/lib/logger";
 
 export async function GET(req: NextRequest) {
@@ -18,6 +21,7 @@ export async function GET(req: NextRequest) {
     page: searchParams.get("page") ?? undefined,
     pageSize: searchParams.get("pageSize") ?? undefined,
     sort: searchParams.get("sort") ?? undefined,
+    category: searchParams.get("category") ?? undefined,
   });
 
   if (!parsed.success) {
@@ -33,7 +37,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const { q, tags, page, pageSize, sort } = parsed.data;
+  const { q, tags, page, pageSize, sort, category } = parsed.data;
 
   // sort 값에 따른 orderBy 매핑: recent → createdAt desc, name → title asc
   const orderBy =
@@ -41,9 +45,11 @@ export async function GET(req: NextRequest) {
       ? { title: "asc" as const }
       : { createdAt: "desc" as const };
 
-  // where 조건 구성 — published=true 기본, 검색어/태그 조건 추가
+  // where 조건 구성 — published=true 기본, 검색어/태그/카테고리 조건 추가
   const where = {
     published: true,
+    // 카테고리 slug 필터 — slug로 category 관계 조인
+    ...(category ? { category: { slug: category } } : {}),
     AND: [
       // 검색어: title OR summary 대소문자 무시 부분일치
       ...(q

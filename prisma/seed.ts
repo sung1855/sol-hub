@@ -26,9 +26,30 @@ async function main() {
   });
   console.log(`관리자 upsert: ${admin.email}`);
 
+  // 카테고리 upsert (slug 기준) — flat structure (D2)
+  const categoryDefs = [
+    { slug: "developer-tools", name: "개발자 도구", sortOrder: 10 },
+    { slug: "graphics-3d", name: "그래픽·3D", sortOrder: 20 },
+    { slug: "productivity", name: "생산성", sortOrder: 30 },
+    { slug: "collaboration", name: "협업", sortOrder: 40 },
+  ];
+  const categoryMap: Record<string, string> = {};
+  for (const cat of categoryDefs) {
+    const { slug: catSlug, ...updatable } = cat;
+    const result = await prisma.category.upsert({
+      where: { slug: catSlug },
+      update: updatable,
+      create: cat,
+    });
+    categoryMap[catSlug] = result.id;
+    console.log(`카테고리 upsert: ${result.slug} (${result.id})`);
+  }
+
   // 샘플 솔루션 3건 upsert (slug 기준)
   // 썸네일은 picsum.photos seed URL — 16:9 비율, slug별 안정(같은 seed = 같은 이미지)
   // 본문은 Markdown 렌더 데모용으로 H2/리스트/코드/링크/인용을 골고루 포함
+  // 솔루션 → 카테고리 매핑 (slug 기반)
+  // categoryMap은 위에서 upsert한 카테고리 id를 담고 있음
   const solutions = [
     {
       slug: "3d-planner",
@@ -61,6 +82,7 @@ scene.add({ type: "desk", w: 1400, d: 700, h: 720 });
       externalUrl: "https://github.com/example/3d-planner",
       tags: ["3d", "threejs", "planner", "interactive"],
       published: true,
+      categoryId: categoryMap["graphics-3d"],
     },
     {
       slug: "kanban-lite",
@@ -90,6 +112,7 @@ scene.add({ type: "desk", w: 1400, d: 700, h: 720 });
       externalUrl: "https://github.com/example/kanban-lite",
       tags: ["kanban", "react", "dnd", "productivity"],
       published: true,
+      categoryId: categoryMap["productivity"],
     },
     {
       slug: "diagram-studio",
@@ -119,6 +142,7 @@ sequenceDiagram
       externalUrl: "https://github.com/example/diagram-studio",
       tags: ["diagram", "mermaid", "erd", "flowchart"],
       published: true,
+      categoryId: categoryMap["developer-tools"],
     },
     {
       slug: "regex-tester",
@@ -147,6 +171,7 @@ sequenceDiagram
       externalUrl: "https://github.com/example/regex-tester",
       tags: ["regex", "developer-tools", "playground", "javascript"],
       published: true,
+      categoryId: categoryMap["developer-tools"],
     },
     {
       slug: "json-formatter",
@@ -180,6 +205,7 @@ curl -s https://api.example.com/users | json-formatter --sort
       externalUrl: "https://github.com/example/json-formatter",
       tags: ["json", "developer-tools", "formatter", "diff"],
       published: true,
+      categoryId: categoryMap["developer-tools"],
     },
     // NSPACE 카드의 thumbnail은 자체 작성 SVG 일러스트(/seed/nspace.svg)를 사용한다.
     // 라이센스 안전 — 외부 사이트 자산 의존성 없음.
@@ -215,6 +241,7 @@ curl -s https://api.example.com/users | json-formatter --sort
       externalUrl: "https://nspace24.com/",
       tags: ["도면", "클라우드협업", "건축", "보안", "n-screen"],
       published: true,
+      categoryId: categoryMap["collaboration"],
     },
   ];
 

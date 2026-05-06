@@ -114,6 +114,23 @@ model AdminUser {
 - `Solution`에 `aliases SolutionSlugAlias[]` 역참조 추가.
 - `onDelete: Cascade` — 솔루션 삭제 시 alias 자동 정리.
 
+### 1.4 `Category` (D2 추가)
+
+1차 분류 엔티티. flat structure (트리는 M3+ 검토).
+
+| 필드 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| id | String (cuid) | PK | |
+| slug | String | unique, not null | URL용 슬러그 |
+| name | String | not null, <=100 | 표시 이름 |
+| sortOrder | Int | default 0 | 정렬 순서 (작은 값이 앞) |
+| createdAt | DateTime | default now() | |
+| updatedAt | DateTime | @updatedAt | |
+
+- `Solution.categoryId String?` (nullable, SetNull onDelete) 추가.
+- tags String[]는 2차 키워드 필터로 유지 (제거 금지).
+- 어드민 CRUD: SUPERADMIN / ADMIN만. EDITOR는 솔루션 CRUD만.
+
 ## 5. 추후 확장 후보
-- `Category` 엔티티 (현재는 `tags: string[]` 로 대체).
+- `Category` 계층(트리) 구조 — 현재는 flat (M3+ 이후 검토).
 - `SolutionAsset` (다중 스크린샷 지원).

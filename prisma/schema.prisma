@@ -31,8 +31,25 @@ model Solution {
   updatedAt    DateTime             @updatedAt
   // 슬러그 변경 이력 — 옛 URL 리다이렉트에 사용
   aliases      SolutionSlugAlias[]
+  // 카테고리 연결 — nullable (미분류 허용), SetNull onDelete
+  categoryId   String?
+  category     Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@index([published, createdAt])
+  @@index([categoryId])
+}
+
+// 카테고리 모델 — flat structure (트리 구조는 M3+ 이후 검토)
+model Category {
+  id        String     @id @default(cuid())
+  slug      String     @unique
+  name      String
+  sortOrder Int        @default(0)
+  solutions Solution[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([sortOrder])
 }
 
 // 슬러그 변경 이력 테이블 — 옛 슬러그로 접근 시 새 슬러그로 308 리다이렉트

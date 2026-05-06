@@ -48,6 +48,8 @@ export const solutionCreateSchema = z.object({
     ),
   tags: z.array(z.string().min(1).max(40)).max(20).default([]),
   published: z.boolean().default(true),
+  // 카테고리 ID — nullable (미분류 허용), 선택 사항
+  categoryId: z.string().nullable().optional(),
 });
 
 // PATCH에서 부분 수정 허용 — 모든 필드 optional
@@ -92,6 +94,8 @@ export const solutionListQuerySchema = z.object({
     .optional()
     .default("recent")
     .catch("recent"),
+  // 카테고리 slug 필터 — 해당 slug의 카테고리에 속한 솔루션만 반환
+  category: z.string().trim().max(80).optional(),
 });
 
 export type SolutionCreateInput = z.infer<typeof solutionCreateSchema>;
