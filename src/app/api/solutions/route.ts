@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
+import { hasRole } from "@/lib/authGuard";
 import {
   solutionCreateSchema,
   solutionListQuerySchema,
@@ -105,8 +106,9 @@ export async function GET(req: NextRequest) {
 // 미들웨어가 이미 admin JWT 검증 완료. Route Handler에서 이중 검증.
 export async function POST(req: NextRequest) {
   // 세션 이중 가드 (미들웨어 통과 후에도 재확인)
+  // D1: role enum 갱신 — SUPERADMIN/ADMIN/EDITOR 모두 솔루션 CRUD 허용
   const session = await auth();
-  if (!session?.user || (session.user as { role?: string }).role !== "admin") {
+  if (!hasRole(session, "SUPERADMIN", "ADMIN", "EDITOR")) {
     return NextResponse.json(
       { error: { code: "unauthorized", message: "인증이 필요합니다." } },
       { status: 401 }

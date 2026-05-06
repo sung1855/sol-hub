@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
+import { hasRole } from "@/lib/authGuard";
 import { solutionUpdateSchema } from "@/lib/validators/solution";
 import { deleteUploadFile } from "@/lib/uploadCleanup";
 import { audit, logger } from "@/lib/logger";
@@ -51,7 +52,8 @@ export async function PATCH(
 ) {
   // 세션 이중 가드
   const session = await auth();
-  if (!session?.user || (session.user as { role?: string }).role !== "admin") {
+  // D1: SUPERADMIN/ADMIN/EDITOR 모두 솔루션 CRUD 허용
+  if (!hasRole(session, "SUPERADMIN", "ADMIN", "EDITOR")) {
     return NextResponse.json(
       { error: { code: "unauthorized", message: "인증이 필요합니다." } },
       { status: 401 }
@@ -189,7 +191,8 @@ export async function DELETE(
 ) {
   // 세션 이중 가드
   const session = await auth();
-  if (!session?.user || (session.user as { role?: string }).role !== "admin") {
+  // D1: SUPERADMIN/ADMIN/EDITOR 모두 솔루션 CRUD 허용
+  if (!hasRole(session, "SUPERADMIN", "ADMIN", "EDITOR")) {
     return NextResponse.json(
       { error: { code: "unauthorized", message: "인증이 필요합니다." } },
       { status: 401 }

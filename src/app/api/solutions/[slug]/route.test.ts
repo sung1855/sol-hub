@@ -66,7 +66,7 @@ const mockAssetFindMany = (prisma.solutionAsset as unknown as { findMany: Return
 // 관리자 세션 mock 헬퍼
 function mockAdminSession() {
   mockAuth.mockResolvedValue({
-    user: { id: "admin-id-1", email: "admin@example.com", role: "admin" },
+    user: { id: "admin-id-1", email: "admin@example.com", role: "ADMIN" },
   });
 }
 

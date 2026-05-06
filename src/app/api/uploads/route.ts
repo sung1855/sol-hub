@@ -4,6 +4,7 @@
 // ADR-0015: 직접 writeFile 대신 getImageStorage().put() 사용
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { hasRole } from "@/lib/authGuard";
 import { getImageStorage } from "@/lib/storage";
 import { audit } from "@/lib/logger";
 
@@ -25,8 +26,9 @@ const MAX_SIZE = 2 * 1024 * 1024;
 
 export async function POST(req: NextRequest) {
   // 세션 이중 가드 (미들웨어 통과 후에도 재확인)
+  // D1: role enum 갱신 — SUPERADMIN/ADMIN/EDITOR 모두 업로드 허용
   const session = await auth();
-  if (!session?.user || (session.user as { role?: string }).role !== "admin") {
+  if (!hasRole(session, "SUPERADMIN", "ADMIN", "EDITOR")) {
     return NextResponse.json(
       { error: { code: "unauthorized", message: "인증이 필요합니다." } },
       { status: 401 }
