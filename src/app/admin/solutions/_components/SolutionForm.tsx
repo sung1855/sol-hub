@@ -22,7 +22,7 @@ import { MarkdownEditor } from "./MarkdownEditor";
 // 타입 정의
 // ──────────────────────────────────────────
 
-/** 연결 URL 항목 */
+/** 링크 연결 항목 */
 interface LinkItem {
   label: string;
   url: string;
@@ -317,9 +317,9 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
         )}
       </div>
 
-      {/* 연결 URL — 최소 1개, 최대 3개 */}
+      {/* 링크 연결 — 0~3개 (없어도 등록 가능) */}
       <div className="flex flex-col gap-3">
-        <Label>연결 URL <span className="text-xs text-muted-foreground">(최소 1개, 최대 3개)</span></Label>
+        <Label>링크 연결 <span className="text-xs text-muted-foreground">(선택, 최대 3개)</span></Label>
 
         {links.map((link, idx) => (
           <div key={idx} className="flex flex-col gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 p-3">
