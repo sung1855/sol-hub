@@ -27,7 +27,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
       async authorize(creds) {
         const email = String(creds?.email ?? "").trim().toLowerCase();
-        const password = String(creds?.password ?? "");
+        // 유니코드 NFC 정규화 — 한글/조합 문자가 NFD로 입력돼도 동일하게 매칭
+        // (IME/플랫폼별 입력 차이로 인한 false negative 방지)
+        const password = String(creds?.password ?? "").normalize("NFC");
 
         // 빈 값 조기 종료
         if (!email || !password) return null;
