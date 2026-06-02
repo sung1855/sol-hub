@@ -20,11 +20,13 @@ const thumbnailUrlSchema = z
   .transform((val) => (val === "" ? null : val));
 
 export const solutionCreateSchema = z.object({
+  // slug 미제공 시 서버에서 title로 자동 생성 (POST 핸들러에서 처리)
   slug: z
     .string()
     .min(1)
     .max(80)
-    .regex(slugRegex, "슬러그는 영어 소문자, 숫자, 하이픈만 사용하세요."),
+    .regex(slugRegex, "슬러그는 영어 소문자, 숫자, 하이픈만 사용하세요.")
+    .optional(),
   title: z.string().min(1).max(200),
   // DATA_MODEL §1.1: summary <=160 제약
   summary: z.string().min(1).max(160),

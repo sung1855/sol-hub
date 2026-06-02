@@ -115,10 +115,9 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
       categoryId: categoryId === NONE_SENTINEL || !categoryId ? null : categoryId,
     };
 
-    // create 모드: slug 필수 포함 / edit 모드: slug가 변경된 경우에만 포함
-    if (mode === "create") {
-      payload.slug = slug;
-    } else if (mode === "edit" && slug !== (initial?.slug ?? "")) {
+    // create 모드: slug 미전송 — 서버가 title에서 자동 생성
+    // edit 모드: slug가 변경된 경우에만 포함 (alias 리다이렉트 동작 유지)
+    if (mode === "edit" && slug !== (initial?.slug ?? "")) {
       // 편집 모드에서 slug가 변경된 경우 서버에 전송
       payload.slug = slug;
     }
@@ -175,34 +174,33 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
         </div>
       )}
 
-      {/* 슬러그 — 편집 모드에서도 변경 가능 (변경 시 이전 URL은 자동 리다이렉트) */}
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="slug">슬러그</Label>
-        <Input
-          id="slug"
-          name="slug"
-          value={slug}
-          onChange={(e) => setSlug(e.target.value)}
-          placeholder="my-project-slug"
-          aria-describedby={
-            fieldErrors.slug
-              ? "slug-error"
-              : mode === "edit"
-              ? "slug-hint"
-              : undefined
-          }
-        />
-        {mode === "edit" && (
+      {/* 슬러그 — create 모드: 안내 문구만 표시, edit 모드: 수동 변경 가능 */}
+      {mode === "create" ? (
+        <div className="rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
+          URL은 제목에서 자동 생성됩니다 (예: &ldquo;3D Planner&rdquo; → <code>/solutions/3d-planner</code>).
+          필요하면 등록 후 편집 페이지에서 변경할 수 있습니다.
+        </div>
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="slug">슬러그</Label>
+          <Input
+            id="slug"
+            name="slug"
+            value={slug}
+            onChange={(e) => setSlug(e.target.value)}
+            placeholder="my-project-slug"
+            aria-describedby={fieldErrors.slug ? "slug-error" : "slug-hint"}
+          />
           <p id="slug-hint" className="text-xs text-slate-500 dark:text-slate-400">
             슬러그를 변경하면 이전 URL은 자동으로 새 슬러그로 리다이렉트됩니다.
           </p>
-        )}
-        {fieldErrors.slug?.[0] && (
-          <p id="slug-error" className="text-sm text-red-700">
-            {fieldErrors.slug[0]}
-          </p>
-        )}
-      </div>
+          {fieldErrors.slug?.[0] && (
+            <p id="slug-error" className="text-sm text-red-700">
+              {fieldErrors.slug[0]}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* 제목 */}
       <div className="flex flex-col gap-1.5">

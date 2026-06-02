@@ -70,9 +70,27 @@ describe("solutionCreateSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  it("slug 가 빈 문자열이면 fail 이다", () => {
+  it("slug 가 빈 문자열이면 fail 이다 (min(1) 제약)", () => {
     const result = solutionCreateSchema.safeParse({ ...validBase, slug: "" });
     expect(result.success).toBe(false);
+  });
+
+  it("slug 를 제공하지 않으면 success 다 (optional — 서버 자동 생성)", () => {
+    // slug 필드 없이 최소 필수 필드만으로 검증 통과
+    const { slug: _slug, ...withoutSlug } = validBase;
+    const result = solutionCreateSchema.safeParse(withoutSlug);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.slug).toBeUndefined();
+    }
+  });
+
+  it("slug 가 undefined 이면 success 다 (optional — 서버 자동 생성)", () => {
+    const result = solutionCreateSchema.safeParse({ ...validBase, slug: undefined });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.slug).toBeUndefined();
+    }
   });
 
   it("slug 가 80자를 초과하면 fail 이다", () => {

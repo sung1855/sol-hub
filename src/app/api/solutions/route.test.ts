@@ -22,10 +22,16 @@ vi.mock("@/lib/auth", () => ({
   auth: vi.fn().mockResolvedValue(null),
 }));
 
+// slugify 모듈 mock — 자동 slug 생성 동작을 제어
+vi.mock("@/lib/slugify", () => ({
+  generateUniqueSolutionSlug: vi.fn().mockResolvedValue("auto-generated-slug"),
+}));
+
 // mock 설정 후 핸들러와 mock 인스턴스를 임포트
 import { GET, POST } from "./route";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
+import { generateUniqueSolutionSlug } from "@/lib/slugify";
 import { NextRequest } from "next/server";
 
 // mock 함수 타입 단언
@@ -35,6 +41,7 @@ const mockTransaction = prisma.$transaction as ReturnType<typeof vi.fn>;
 const mockCreate = prisma.solution.create as ReturnType<typeof vi.fn>;
 const mockAliasFindUnique = prisma.solutionSlugAlias.findUnique as ReturnType<typeof vi.fn>;
 const mockAuth = auth as ReturnType<typeof vi.fn>;
+const mockGenerateSlug = generateUniqueSolutionSlug as ReturnType<typeof vi.fn>;
 
 // $transaction이 배열 인자를 받아 각 Promise를 실행하는 기본 구현
 function setupTransaction(items: unknown[], total: number) {
@@ -410,5 +417,76 @@ describe("POST /api/solutions", () => {
     expect(body.error.code).toBe("slug_conflict");
     // alias 충돌이므로 prisma.create 는 호출되지 않아야 함
     expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("slug 미제공 시 generateUniqueSolutionSlug 를 호출하고 자동 생성된 slug로 201 을 반환한다", async () => {
+    mockAdminSession();
+    // slug 없이 payload 구성
+    const { slug: _slug, ...payloadWithoutSlug } = makeValidPayload();
+    const autoSlug = "auto-generated-slug";
+    mockGenerateSlug.mockResolvedValue(autoSlug);
+
+    const fakeSolution = {
+      id: "sol-auto",
+      slug: autoSlug,
+      ...payloadWithoutSlug,
+      description: null,
+      thumbnailUrl: null,
+      tags: [],
+      published: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      createdById: "admin-id-1",
+    };
+    mockCreate.mockResolvedValue(fakeSolution);
+
+    const req = new NextRequest("http://test/api/solutions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payloadWithoutSlug),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(201);
+
+    const body = await res.json();
+    // 응답에 자동 생성된 slug가 포함되어야 함
+    expect(body.data.slug).toBe(autoSlug);
+    // generateUniqueSolutionSlug 가 title을 인자로 호출되었는지 확인
+    expect(mockGenerateSlug).toHaveBeenCalledWith(payloadWithoutSlug.title);
+    // alias 충돌 가드는 slug 미제공 시 수행하지 않아야 함
+    expect(mockAliasFindUnique).not.toHaveBeenCalled();
+  });
+
+  it("slug 미제공 + alias 충돌 가드 미수행 확인 — generateUniqueSolutionSlug 만 사용한다", async () => {
+    mockAdminSession();
+    const { slug: _slug, ...payloadWithoutSlug } = makeValidPayload();
+    mockGenerateSlug.mockResolvedValue("title-based-slug");
+
+    const fakeSolution = {
+      id: "sol-2",
+      slug: "title-based-slug",
+      ...payloadWithoutSlug,
+      description: null,
+      thumbnailUrl: null,
+      tags: [],
+      published: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      createdById: "admin-id-1",
+    };
+    mockCreate.mockResolvedValue(fakeSolution);
+
+    const req = new NextRequest("http://test/api/solutions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payloadWithoutSlug),
+    });
+
+    await POST(req);
+
+    // slug 자동 생성 경로는 alias 테이블을 직접 조회하지 않음
+    // (generateUniqueSolutionSlug 내부에서 이미 충돌 확인 완료)
+    expect(mockAliasFindUnique).not.toHaveBeenCalled();
   });
 });

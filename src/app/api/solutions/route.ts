@@ -9,6 +9,7 @@ import {
   solutionCreateSchema,
   solutionListQuerySchema,
 } from "@/lib/validators/solution";
+import { generateUniqueSolutionSlug } from "@/lib/slugify";
 import { audit, logger } from "@/lib/logger";
 
 export async function GET(req: NextRequest) {
@@ -149,21 +150,29 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // alias 충돌 사전 가드 — 새 slug가 기존 alias로 등록된 경우 409 반환
-  const aliasHit = await prisma.solutionSlugAlias.findUnique({
-    where: { oldSlug: parsed.data.slug },
-  });
-  if (aliasHit) {
-    return NextResponse.json(
-      { error: { code: "slug_conflict", message: "이미 사용 중인 슬러그입니다." } },
-      { status: 409 }
-    );
+  // slug 결정: 사용자가 명시하면 그대로 사용, 없으면 title에서 자동 생성
+  let resolvedSlug: string;
+  if (parsed.data.slug) {
+    // 사용자가 명시한 slug — alias 충돌 사전 가드 수행
+    const aliasHit = await prisma.solutionSlugAlias.findUnique({
+      where: { oldSlug: parsed.data.slug },
+    });
+    if (aliasHit) {
+      return NextResponse.json(
+        { error: { code: "slug_conflict", message: "이미 사용 중인 슬러그입니다." } },
+        { status: 409 }
+      );
+    }
+    resolvedSlug = parsed.data.slug;
+  } else {
+    // slug 미제공 — title에서 자동 생성 (충돌 회피 포함)
+    resolvedSlug = await generateUniqueSolutionSlug(parsed.data.title);
   }
 
   try {
     // createdById: 현재 세션 사용자 id — EDITOR 소유권 추적에 사용
     const created = await prisma.solution.create({
-      data: { ...parsed.data, createdById: session.user.id },
+      data: { ...parsed.data, slug: resolvedSlug, createdById: session.user.id },
     });
     // 감사 로그 (SECURITY_NOTES §7.3) — 민감 정보 제외
     audit("solution.create", { adminId: session.user.id, slug: created.slug });
