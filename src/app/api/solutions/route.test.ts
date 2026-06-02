@@ -393,19 +393,32 @@ describe("POST /api/solutions", () => {
     expect(body.error.code).toBe("validation_error");
   });
 
-  it("links 빈 배열 전달 시 400 과 error.code='validation_error' 를 반환한다", async () => {
+  it("links 빈 배열 전달 시 201 로 성공한다 (0개 등록 허용)", async () => {
     mockAdminSession();
+
+    mockCreate.mockResolvedValue({
+      id: "sol-empty-links",
+      slug: "no-links",
+      title: "테스트 솔루션",
+      summary: "짧은 요약",
+      description: null,
+      thumbnailUrl: null,
+      tags: [],
+      published: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      createdById: "admin-id-1",
+      links: [],
+    });
 
     const req = new NextRequest("http://test/api/solutions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(makeValidPayload({ links: [] })),
+      body: JSON.stringify(makeValidPayload({ slug: "no-links", links: [] })),
     });
 
     const res = await POST(req);
-    expect(res.status).toBe(400);
-    const body = await res.json();
-    expect(body.error.code).toBe("validation_error");
+    expect(res.status).toBe(201);
   });
 
   it("prisma.create 가 P2002(unique 위반) 이면 409 와 error.code='slug_conflict' 를 반환한다", async () => {

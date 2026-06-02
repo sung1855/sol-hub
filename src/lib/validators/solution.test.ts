@@ -73,18 +73,21 @@ describe("solutionCreateSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  it("links 가 빈 배열이면 fail 이다 (최소 1개 제약)", () => {
+  it("links 가 빈 배열이면 success 다 (0개 등록 허용)", () => {
     const result = solutionCreateSchema.safeParse({
       ...validBase,
       links: [],
     });
-    expect(result.success).toBe(false);
+    expect(result.success).toBe(true);
   });
 
-  it("links 미제공 시 fail 이다 (필수 필드)", () => {
+  it("links 미제공 시 success 다 (optional)", () => {
     const { links: _links, ...withoutLinks } = validBase;
     const result = solutionCreateSchema.safeParse(withoutLinks);
-    expect(result.success).toBe(false);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.links).toBeUndefined();
+    }
   });
 
   it("link.label 이 50자이면 success 다 (경계값)", () => {
@@ -150,7 +153,7 @@ describe("solutionCreateSchema", () => {
     });
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.links[0].sortOrder).toBe(2);
+      expect(result.data.links?.[0]?.sortOrder).toBe(2);
     }
   });
 

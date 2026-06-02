@@ -59,11 +59,14 @@ export const solutionCreateSchema = z.object({
   summary: z.string().min(1).max(160),
   description: z.string().max(50_000).nullable().optional(),
   thumbnailUrl: thumbnailUrlSchema,
-  // 외부 링크 배열 — externalUrl 단일 컬럼 대체. 최소 1개, 최대 3개
+  // 외부 링크 배열 — externalUrl 단일 컬럼 대체. 0~3개 허용(없어도 등록 가능)
+  // default를 두지 않는 이유: solutionUpdateSchema = partial()에서 links가
+  // 명시적 미제공인지 빈 배열인지 구분이 필요 (PATCH 동기화 로직).
+  // POST 핸들러에서 parsed.data.links ?? [] 형태로 폴백.
   links: z
     .array(solutionLinkSchema)
-    .min(1, "URL을 최소 1개 등록하세요.")
-    .max(3, "URL은 최대 3개까지 등록할 수 있습니다."),
+    .max(3, "URL은 최대 3개까지 등록할 수 있습니다.")
+    .optional(),
   tags: z.array(z.string().min(1).max(40)).max(20).default([]),
   published: z.boolean().default(true),
   // 카테고리 ID — nullable (미분류 허용), 선택 사항

@@ -171,7 +171,9 @@ export async function POST(req: NextRequest) {
 
   try {
     // links 분리 — 트랜잭션 내 nested create로 처리
-    const { links, ...solutionData } = parsed.data;
+    // links 미제공/빈 배열 시 0개 등록 허용
+    const { links: rawLinks, ...solutionData } = parsed.data;
+    const links = rawLinks ?? [];
 
     // createdById: 현재 세션 사용자 id — EDITOR 소유권 추적에 사용
     // links: sortOrder 미제공 시 배열 인덱스를 기본값으로 사용
@@ -180,13 +182,17 @@ export async function POST(req: NextRequest) {
         ...solutionData,
         slug: resolvedSlug,
         createdById: session.user.id,
-        links: {
-          create: links.map((link, idx) => ({
-            label: link.label,
-            url: link.url,
-            sortOrder: link.sortOrder ?? idx,
-          })),
-        },
+        ...(links.length > 0
+          ? {
+              links: {
+                create: links.map((link, idx) => ({
+                  label: link.label,
+                  url: link.url,
+                  sortOrder: link.sortOrder ?? idx,
+                })),
+              },
+            }
+          : {}),
       },
       include: { links: { orderBy: { sortOrder: "asc" } } },
     });
