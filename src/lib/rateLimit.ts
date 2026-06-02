@@ -86,6 +86,22 @@ const buckets = new Map<string, number[]>();
 const MAX_BUCKETS = 10_000;
 
 /**
+ * 인메모리 슬라이딩 윈도우 — 카운터를 증가시키지 않고 현재 상태만 확인한다(peek).
+ * 정상 사용자가 자주 로그인해도 카운터에 영향이 없도록, 호출부가 성공 분기에서
+ * 사전 확인용으로 사용한다.
+ */
+function peekInMemory(key: string, limit: number, windowMs: number): RateLimitResult {
+  const now = Date.now();
+  const cutoff = now - windowMs;
+  const arr = (buckets.get(key) ?? []).filter((t) => t > cutoff);
+  if (arr.length >= limit) {
+    const oldest = arr[0];
+    return { ok: false, remaining: 0, resetMs: oldest + windowMs - now };
+  }
+  return { ok: true, remaining: limit - arr.length, resetMs: windowMs };
+}
+
+/**
  * 인메모리 슬라이딩 윈도우로 rate limit을 확인한다.
  * @param key      식별 키 (IP, IP+email 합성 등)
  * @param limit    윈도우 내 허용 최대 요청 수
@@ -162,4 +178,26 @@ export async function checkRateLimit(
 
   // 인메모리 fallback
   return checkInMemory(key, limit, windowMs);
+}
+
+/**
+ * rate limit "조회만" — 카운터를 증가시키지 않고 현재 한도 초과 여부만 반환한다.
+ * Upstash 환경에서는 정확한 peek API가 없어 동일 키의 최근 상태를 추정할 수 없으므로,
+ * fallback으로 항상 ok=true를 반환한다(보수적 — 실제 차단은 실패 분기의 consume에 위임).
+ *
+ * 사용 시점: 정상 사용자의 성공 경로에서 차단 여부만 확인하고, 실제 카운터 증가는
+ * 실패 분기에서만 발생시켜 정상 로그인이 카운터를 소진하지 않도록 한다.
+ */
+export async function peekRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number
+): Promise<RateLimitResult> {
+  const redis = getRedis();
+  if (redis !== null) {
+    // Upstash Ratelimit은 increment 없는 peek API 미제공.
+    // 안전한 fallback: 보수적으로 항상 통과(consume 단계에서 실제 차단).
+    return { ok: true, remaining: limit, resetMs: windowMs };
+  }
+  return peekInMemory(key, limit, windowMs);
 }

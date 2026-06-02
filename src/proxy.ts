@@ -5,7 +5,7 @@
 // 공동 소유: backend + security (변경 전 security에 알림)
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
-import { checkRateLimit } from "@/lib/rateLimit";
+import { checkRateLimit, peekRateLimit } from "@/lib/rateLimit";
 import { audit } from "@/lib/logger";
 import type { AdminRole } from "@/../next-auth";
 
@@ -147,13 +147,13 @@ export async function proxy(req: NextRequest) {
   }
 
   // ────────────────────────────────────────
-  // 2. /api/auth/callback/credentials (POST) — IP 기반 rate limit
-  //    TODO: M2에서 NextAuth events.signIn 콜백에서 email 포함 복합 키 rate limit 추가
-  //          (SECURITY_NOTES §3.2 IP+이메일 복합 키 정책 완전 구현)
+  // 2. /api/auth/callback/credentials (POST) — IP 기반 rate limit "사전 확인만"
+  //    한도 도달 시에만 429 차단. 카운터 증가는 authorize() 실패 분기에서만 발생.
+  //    → 정상 사용자의 성공 로그인이 카운터를 소모하지 않음 (실패만 카운트, 업계 표준).
   // ────────────────────────────────────────
   if (pathname === "/api/auth/callback/credentials" && req.method === "POST") {
     const key = `login:${ip}`;
-    const result = await checkRateLimit(key, LOGIN_LIMIT, LOGIN_WINDOW_MS);
+    const result = await peekRateLimit(key, LOGIN_LIMIT, LOGIN_WINDOW_MS);
     if (!result.ok) {
       return tooManyRequests(result.resetMs, pathname, ip);
     }

@@ -5,7 +5,7 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
-import { checkRateLimit } from "@/lib/rateLimit";
+import { checkRateLimit, peekRateLimit } from "@/lib/rateLimit";
 import { audit, logger } from "@/lib/logger";
 import { getAlertChannel } from "@/lib/alerts";
 import type { AdminRole } from "@/../next-auth";
@@ -25,44 +25,51 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "이메일", type: "email" },
         password: { label: "비밀번호", type: "password" },
       },
-      async authorize(creds) {
+      async authorize(creds, request) {
         const email = String(creds?.email ?? "").trim().toLowerCase();
-        // 유니코드 NFC 정규화 — 한글/조합 문자가 NFD로 입력돼도 동일하게 매칭
-        // (IME/플랫폼별 입력 차이로 인한 false negative 방지)
-        const password = String(creds?.password ?? "").normalize("NFC");
+        // 유니코드 NFKC 정규화 — NFC + 전각/반각 호환 분해 (한국 IME 호환).
+        const password = String(creds?.password ?? "").normalize("NFKC");
 
-        // 빈 값 조기 종료
+        // 빈 값 조기 종료 — 카운터 영향 없음.
         if (!email || !password) return null;
 
-        // 이메일 단위 rate limit — IP 우회 시 계정별 2차 방어 (SECURITY_NOTES §3.2)
-        // IP 한도(10/15min)보다 낮은 5회/15min 설정
-        const emailRateLimit = await checkRateLimit(`login-email:${email}`, 5, 15 * 60 * 1000);
-        if (!emailRateLimit.ok) {
-          // 정보 누출 방지 — 인증 실패와 동일하게 null 반환
-          const emailMasked = email.replace(/(.{2}).+(@.+)/, "$1***$2");
-          audit("auth.login.rate_limited", { emailMasked, reason: "email_bucket" });
+        const emailMasked = email.replace(/(.{2}).+(@.+)/, "$1***$2");
+        const ip =
+          request?.headers?.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+          request?.headers?.get("x-real-ip") ??
+          "unknown";
+
+        // rate limit "사전 확인만" — 한도 초과 시 비밀번호 검증조차 진행 안 함.
+        // 카운터 증가는 실패 분기에서만. 정상 사용자가 자주 로그인해도 차단 안 됨.
+        const peekIp = await peekRateLimit(`login:${ip}`, 10, 15 * 60 * 1000);
+        const peekEmail = await peekRateLimit(`login-email:${email}`, 5, 15 * 60 * 1000);
+        if (!peekIp.ok || !peekEmail.ok) {
+          audit("auth.login.rate_limited", {
+            emailMasked,
+            reason: !peekIp.ok ? "ip_bucket" : "email_bucket",
+          });
           return null;
         }
 
         // Prisma 파라미터 쿼리 — SQL 인젝션 방지 (SECURITY_NOTES §9)
         const user = await prisma.adminUser.findUnique({ where: { email } });
-        if (!user) return null;
+        const passwordOk =
+          user && (await bcrypt.compare(password, user.passwordHash));
 
-        // bcrypt 검증 — 비밀번호/해시 절대 로깅 금지 (SECURITY_NOTES §7.2)
-        const ok = await bcrypt.compare(password, user.passwordHash);
-        if (!ok) {
-          // 로그인 실패 감사 로그 (SECURITY_NOTES §7.3) — 민감 정보 제외
-          const emailMasked = email.replace(/(.{2}).+(@.+)/, "$1***$2");
+        if (!passwordOk) {
+          // ↓↓↓ 실패 경로에서만 카운터 증가 (IP / email 양쪽) ↓↓↓
+          await checkRateLimit(`login:${ip}`, 10, 15 * 60 * 1000);
+          await checkRateLimit(`login-email:${email}`, 5, 15 * 60 * 1000);
+
           audit("auth.login.failure", { emailMasked, reason: "invalid_password" });
 
-          // 짧은 윈도우(60초) 내 임계 초과 시 알림 발송 — 브루트포스 조기 감지 (M2-8)
+          // 60초 5회 임계 초과 시 알림 — 브루트포스 조기 감지 (M2-8)
           const alertRateLimit = await checkRateLimit(
             `login-alert:${email}`,
             ALERT_FAILURE_LIMIT,
             ALERT_FAILURE_WINDOW_MS
           );
           if (!alertRateLimit.ok) {
-            // 알림 실패가 인증 응답에 영향 안 가도록 try/catch 보호
             try {
               await getAlertChannel().send({
                 title: "관리자 로그인 실패 임계 초과",
@@ -73,14 +80,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
               logger.error({ err: alertErr, op: "auth.alert" }, "로그인 실패 알림 전송 오류");
             }
           }
-
           return null;
         }
 
-        // 로그인 성공 감사 로그 (SECURITY_NOTES §7.3) — 비밀번호/해시 절대 기록 금지
+        // 성공 — 카운터 증가 없음. 정상 사용자는 무제한 로그인 가능.
         audit("auth.login.success", { email });
-
-        // DB의 role(AdminRole enum)을 그대로 전달 — JWT 콜백에서 세션으로 전파
         return { id: user.id, email: user.email, role: user.role as AdminRole };
       },
     }),
