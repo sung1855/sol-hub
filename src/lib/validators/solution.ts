@@ -19,6 +19,33 @@ const thumbnailUrlSchema = z
   .optional()
   .transform((val) => (val === "" ? null : val));
 
+// BLOCK-1: javascript:/data: 등 위험 스키마 차단 — http/https만 허용 (SECURITY_NOTES §5)
+const externalLinkUrlSchema = z
+  .string()
+  .url("올바른 URL 형식이 아닙니다.")
+  .max(500)
+  .refine(
+    (val) => {
+      try {
+        const { protocol } = new URL(val);
+        return protocol === "https:" || protocol === "http:";
+      } catch {
+        return false;
+      }
+    },
+    { message: "http:// 또는 https:// 스키마만 허용됩니다." }
+  );
+
+// SolutionLink 단일 항목 스키마
+export const solutionLinkSchema = z.object({
+  // 버튼 레이블 — trim 후 1~50자
+  label: z.string().trim().min(1, "레이블을 입력하세요.").max(50, "레이블은 50자 이하여야 합니다."),
+  // URL — BLOCK-1과 동일한 http/https 검증
+  url: externalLinkUrlSchema,
+  // 정렬 순서 — 클라이언트가 0,1,2 부여
+  sortOrder: z.number().int().min(0).optional(),
+});
+
 export const solutionCreateSchema = z.object({
   // slug 미제공 시 서버에서 title로 자동 생성 (POST 핸들러에서 처리)
   slug: z
@@ -32,22 +59,11 @@ export const solutionCreateSchema = z.object({
   summary: z.string().min(1).max(160),
   description: z.string().max(50_000).nullable().optional(),
   thumbnailUrl: thumbnailUrlSchema,
-  // BLOCK-1: javascript:/data: 등 위험 스키마 차단 — http/https만 허용 (SECURITY_NOTES §5)
-  externalUrl: z
-    .string()
-    .url("올바른 URL 형식이 아닙니다.")
-    .max(500)
-    .refine(
-      (val) => {
-        try {
-          const { protocol } = new URL(val);
-          return protocol === "https:" || protocol === "http:";
-        } catch {
-          return false;
-        }
-      },
-      { message: "http:// 또는 https:// 스키마만 허용됩니다." }
-    ),
+  // 외부 링크 배열 — externalUrl 단일 컬럼 대체. 최소 1개, 최대 3개
+  links: z
+    .array(solutionLinkSchema)
+    .min(1, "URL을 최소 1개 등록하세요.")
+    .max(3, "URL은 최대 3개까지 등록할 수 있습니다."),
   tags: z.array(z.string().min(1).max(40)).max(20).default([]),
   published: z.boolean().default(true),
   // 카테고리 ID — nullable (미분류 허용), 선택 사항
@@ -93,6 +109,7 @@ export const solutionListQuerySchema = z.object({
   category: z.string().trim().max(80).optional(),
 });
 
+export type SolutionLinkInput = z.infer<typeof solutionLinkSchema>;
 export type SolutionCreateInput = z.infer<typeof solutionCreateSchema>;
 export type SolutionUpdateInput = z.infer<typeof solutionUpdateSchema>;
 // sort 필드 제거: 정렬은 createdAt desc 고정

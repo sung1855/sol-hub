@@ -12,6 +12,9 @@ vi.mock("@/lib/db", () => ({
     solutionSlugAlias: {
       findUnique: vi.fn(),
     },
+    solutionLink: {
+      create: vi.fn(),
+    },
     $transaction: vi.fn(),
   },
 }));
@@ -229,7 +232,7 @@ function makeValidPayload(overrides: Record<string, unknown> = {}) {
     slug: "test-solution",
     title: "테스트 솔루션",
     summary: "짧은 요약",
-    externalUrl: "https://example.com",
+    links: [{ label: "프로젝트 열기", url: "https://example.com" }],
     ...overrides,
   };
 }
@@ -325,7 +328,9 @@ describe("POST /api/solutions", () => {
     const payload = makeValidPayload({ slug: "new-solution" });
     const fakeSolution = {
       id: "sol-1",
-      ...payload,
+      slug: "new-solution",
+      title: "테스트 솔루션",
+      summary: "짧은 요약",
       description: null,
       thumbnailUrl: null,
       tags: [],
@@ -333,6 +338,7 @@ describe("POST /api/solutions", () => {
       createdAt: new Date(),
       updatedAt: new Date(),
       createdById: "admin-id-1",
+      links: [{ id: "sl-1", label: "프로젝트 열기", url: "https://example.com", sortOrder: 0 }],
     };
     mockCreate.mockResolvedValue(fakeSolution);
 
@@ -353,6 +359,53 @@ describe("POST /api/solutions", () => {
         data: expect.objectContaining({ createdById: "admin-id-1" }),
       })
     );
+    // links가 create 데이터에 포함되어야 함
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          links: expect.objectContaining({ create: expect.any(Array) }),
+        }),
+      })
+    );
+  });
+
+  it("links 4개 전달 시 400 과 error.code='validation_error' 를 반환한다", async () => {
+    mockAdminSession();
+
+    const req = new NextRequest("http://test/api/solutions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(
+        makeValidPayload({
+          links: [
+            { label: "링크1", url: "https://a.example.com" },
+            { label: "링크2", url: "https://b.example.com" },
+            { label: "링크3", url: "https://c.example.com" },
+            { label: "링크4", url: "https://d.example.com" },
+          ],
+        })
+      ),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe("validation_error");
+  });
+
+  it("links 빈 배열 전달 시 400 과 error.code='validation_error' 를 반환한다", async () => {
+    mockAdminSession();
+
+    const req = new NextRequest("http://test/api/solutions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(makeValidPayload({ links: [] })),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error.code).toBe("validation_error");
   });
 
   it("prisma.create 가 P2002(unique 위반) 이면 409 와 error.code='slug_conflict' 를 반환한다", async () => {
@@ -429,7 +482,8 @@ describe("POST /api/solutions", () => {
     const fakeSolution = {
       id: "sol-auto",
       slug: autoSlug,
-      ...payloadWithoutSlug,
+      title: payloadWithoutSlug.title,
+      summary: payloadWithoutSlug.summary,
       description: null,
       thumbnailUrl: null,
       tags: [],
@@ -437,6 +491,7 @@ describe("POST /api/solutions", () => {
       createdAt: new Date(),
       updatedAt: new Date(),
       createdById: "admin-id-1",
+      links: [{ id: "sl-auto", label: "프로젝트 열기", url: "https://example.com", sortOrder: 0 }],
     };
     mockCreate.mockResolvedValue(fakeSolution);
 
@@ -466,7 +521,8 @@ describe("POST /api/solutions", () => {
     const fakeSolution = {
       id: "sol-2",
       slug: "title-based-slug",
-      ...payloadWithoutSlug,
+      title: payloadWithoutSlug.title,
+      summary: payloadWithoutSlug.summary,
       description: null,
       thumbnailUrl: null,
       tags: [],
@@ -474,6 +530,7 @@ describe("POST /api/solutions", () => {
       createdAt: new Date(),
       updatedAt: new Date(),
       createdById: "admin-id-1",
+      links: [],
     };
     mockCreate.mockResolvedValue(fakeSolution);
 

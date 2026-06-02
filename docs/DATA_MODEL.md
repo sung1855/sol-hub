@@ -15,12 +15,13 @@ ADR-0001: PostgreSQL + Prisma.
 | summary | String | not null, <=160 | 카드용 짧은 소개글 |
 | description | Text | nullable | 상세 페이지 본문 (Markdown) |
 | thumbnailUrl | String | nullable | 썸네일 이미지 URL (로컬/원격) |
-| externalUrl | String | not null | "프로젝트 열기" 버튼의 목적지 |
 | tags | String[] | default `[]` | 태그 배열 (Postgres text[]) |
 | published | Boolean | default `true` | 비공개 저장용 플래그 |
 | createdById | String | nullable, FK → AdminUser.id, SetNull | 등록자 (EDITOR 소유 추적용) |
 | createdAt | DateTime | default now() | |
 | updatedAt | DateTime | @updatedAt | |
+
+- `externalUrl` 컬럼은 `SolutionLink[]` 관계로 대체됨 (마이그레이션 `add-solution-links` 참조).
 
 ### 1.2 `AdminUser`
 관리자 인증 대상. 초기에는 시드로 1명(SUPERADMIN) 주입.
@@ -132,7 +133,25 @@ model AdminUser {
 - tags String[]는 2차 키워드 필터로 유지 (제거 금지).
 - 어드민 CRUD: SUPERADMIN / ADMIN만. EDITOR는 솔루션 CRUD만.
 
-### 1.5 `SolutionAsset` (D3 추가)
+### 1.5 `SolutionLink` (add-solution-links 추가)
+
+솔루션별 외부 URL 목록. 기존 단일 `externalUrl` 컬럼을 복수 링크로 일반화.
+
+| 필드 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| id | String (cuid) | PK | |
+| solutionId | String | FK → Solution.id, Cascade | |
+| label | String | not null, 1~50자 trim | 버튼 레이블 (예: "데모 사이트") |
+| url | String | not null, http/https only | 외부 URL |
+| sortOrder | Int | default 0 | 표시 순서 (작은 값이 앞) |
+| createdAt | DateTime | default now() | |
+
+- `Solution.links SolutionLink[]` 역참조 추가.
+- `onDelete: Cascade` — 솔루션 삭제 시 자동 정리.
+- `@@index([solutionId, sortOrder])`.
+- 솔루션당 최대 3개 제한 (Zod 검증에서 강제).
+
+### 1.6 `SolutionAsset` (D3 추가)
 
 솔루션별 추가 스크린샷. thumbnailUrl 외의 보조 이미지를 정렬 순서와 함께 저장.
 

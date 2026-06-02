@@ -19,13 +19,18 @@ vi.mock("@/lib/db", () => ({
     solutionAsset: {
       findMany: vi.fn().mockResolvedValue([]),
     },
+    // links mock 추가 — PATCH links 동기화 테스트용
+    solutionLink: {
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
     // $transaction: 함수형 콜백 방식 처리 (slug alias 트랜잭션용)
     $transaction: vi.fn((cb: unknown) => {
       if (typeof cb === "function") {
-        // 콜백 방식 — tx mock 전달
+        // 콜백 방식 — tx mock 전달 (solutionLink.deleteMany 포함)
         const txMock = {
           solution: { update: vi.fn() },
           solutionSlugAlias: { upsert: vi.fn(), deleteMany: vi.fn() },
+          solutionLink: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
         };
         return cb(txMock);
       }
@@ -84,9 +89,11 @@ function setupTransactionMock(updatedValue: unknown) {
       const txUpsert = vi.fn().mockResolvedValue(undefined);
       const txDeleteMany = vi.fn().mockResolvedValue(undefined);
       const txUpdate = vi.fn().mockResolvedValue(updatedValue);
+      const txLinkDeleteMany = vi.fn().mockResolvedValue({ count: 0 });
       return cb({
         solution: { update: txUpdate },
         solutionSlugAlias: { upsert: txUpsert, deleteMany: txDeleteMany },
+        solutionLink: { deleteMany: txLinkDeleteMany },
       });
     }
     return Promise.all(cb as Promise<unknown>[]);
@@ -101,12 +108,12 @@ const existingSolution = {
   summary: "칸반 보드 솔루션",
   description: null,
   thumbnailUrl: null,
-  externalUrl: "https://example.com/kanban",
   tags: [],
   published: true,
   createdAt: new Date(),
   updatedAt: new Date(),
   createdById: null,
+  links: [{ id: "sl-1", label: "프로젝트 열기", url: "https://example.com/kanban", sortOrder: 0 }],
 };
 
 // EDITOR 소유 솔루션 fixture
@@ -288,6 +295,7 @@ describe("PATCH /api/solutions/[slug]", () => {
         return cb({
           solution: { update: txUpdate },
           solutionSlugAlias: { upsert: vi.fn(), deleteMany: vi.fn() },
+          solutionLink: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
         });
       }
       return Promise.reject(p2002);
@@ -445,6 +453,7 @@ describe("PATCH /api/solutions/[slug]", () => {
             update: vi.fn().mockResolvedValue({ ...existingSolution, slug: "kanban-lite-v2" }),
           },
           solutionSlugAlias: { upsert: txUpsert, deleteMany: txDeleteMany },
+          solutionLink: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
         });
       }
       return Promise.all(cb as Promise<unknown>[]);
@@ -486,6 +495,7 @@ describe("PATCH /api/solutions/[slug]", () => {
             update: vi.fn().mockResolvedValue({ ...existingSolution, title: "변경된 제목" }),
           },
           solutionSlugAlias: { upsert: txUpsert, deleteMany: vi.fn() },
+          solutionLink: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
         });
       }
       return Promise.all(cb as Promise<unknown>[]);
@@ -505,6 +515,88 @@ describe("PATCH /api/solutions/[slug]", () => {
     expect(res.status).toBe(200);
     // slug 변경 없으므로 alias upsert 호출 0회
     expect(capturedUpsert!).not.toHaveBeenCalled();
+  });
+
+  // ── links 동기화 케이스 ──────────────────────────────────────────
+  it("links 제공 시 트랜잭션 내에서 solutionLink.deleteMany 가 호출된다", async () => {
+    mockAdminSession();
+    mockFindUnique.mockResolvedValue(existingSolution);
+
+    let capturedLinkDeleteMany: ReturnType<typeof vi.fn> | null = null;
+
+    mockTransaction.mockImplementation((cb: unknown) => {
+      if (typeof cb === "function") {
+        const txLinkDeleteMany = vi.fn().mockResolvedValue({ count: 1 });
+        capturedLinkDeleteMany = txLinkDeleteMany;
+        return cb({
+          solution: {
+            update: vi.fn().mockResolvedValue({ ...existingSolution }),
+          },
+          solutionSlugAlias: { upsert: vi.fn(), deleteMany: vi.fn() },
+          solutionLink: { deleteMany: txLinkDeleteMany },
+        });
+      }
+      return Promise.all(cb as Promise<unknown>[]);
+    });
+
+    const req = new NextRequest("http://test/api/solutions/kanban-lite", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        links: [
+          { label: "새 링크", url: "https://new.example.com" },
+        ],
+      }),
+    });
+
+    const res = await PATCH(req, {
+      params: Promise.resolve({ slug: "kanban-lite" }),
+    });
+
+    expect(res.status).toBe(200);
+    // links가 제공됐으므로 deleteMany 호출되어야 함
+    expect(capturedLinkDeleteMany).not.toBeNull();
+    expect(capturedLinkDeleteMany!).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { solutionId: existingSolution.id } })
+    );
+  });
+
+  it("links 미제공 시 solutionLink.deleteMany 가 호출되지 않는다", async () => {
+    mockAdminSession();
+    mockFindUnique.mockResolvedValue(existingSolution);
+
+    let capturedLinkDeleteMany: ReturnType<typeof vi.fn> | null = null;
+
+    mockTransaction.mockImplementation((cb: unknown) => {
+      if (typeof cb === "function") {
+        const txLinkDeleteMany = vi.fn().mockResolvedValue({ count: 0 });
+        capturedLinkDeleteMany = txLinkDeleteMany;
+        return cb({
+          solution: {
+            update: vi.fn().mockResolvedValue({ ...existingSolution, title: "변경된 제목" }),
+          },
+          solutionSlugAlias: { upsert: vi.fn(), deleteMany: vi.fn() },
+          solutionLink: { deleteMany: txLinkDeleteMany },
+        });
+      }
+      return Promise.all(cb as Promise<unknown>[]);
+    });
+
+    const req = new NextRequest("http://test/api/solutions/kanban-lite", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      // links 미포함 — 제목만 변경
+      body: JSON.stringify({ title: "변경된 제목" }),
+    });
+
+    const res = await PATCH(req, {
+      params: Promise.resolve({ slug: "kanban-lite" }),
+    });
+
+    expect(res.status).toBe(200);
+    // links가 없으므로 deleteMany 호출되지 않아야 함
+    expect(capturedLinkDeleteMany).not.toBeNull();
+    expect(capturedLinkDeleteMany!).not.toHaveBeenCalled();
   });
 
   // ── EDITOR 소유 분기 케이스 ──────────────────────────────────────

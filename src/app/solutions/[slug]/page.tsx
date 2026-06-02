@@ -35,10 +35,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function SolutionDetailPage({ params }: PageProps) {
   const { slug } = await params;
 
-  // published 조건으로 미발행 항목 자동 제외, asset도 함께 조회 (D3)
+  // published 조건으로 미발행 항목 자동 제외, asset + links 함께 조회 (D3)
   const solution = await prisma.solution.findFirst({
     where: { slug, published: true },
-    include: { assets: { orderBy: { sortOrder: "asc" } } },
+    include: {
+      assets: { orderBy: { sortOrder: "asc" } },
+      links: { orderBy: { sortOrder: "asc" } },
+    },
   });
 
   if (!solution) {
@@ -59,17 +62,20 @@ export default async function SolutionDetailPage({ params }: PageProps) {
     summary,
     description,
     thumbnailUrl,
-    externalUrl,
     tags,
     assets,
+    links,
   } = solution;
 
   // BLOCK-2: DB 직접 삽입·레거시 데이터 등 검증 우회 대비 렌더 사이드 이중 방어
-  // externalUrl이 http/https가 아니면 '#'으로 대체 (javascript: 등 위험 스키마 차단)
-  const safeExternalUrl =
-    externalUrl.startsWith("https://") || externalUrl.startsWith("http://")
-      ? externalUrl
-      : "#";
+  // 각 링크 URL이 http/https가 아니면 '#'으로 대체 (javascript: 등 위험 스키마 차단)
+  const safeLinks = links.map((link) => ({
+    ...link,
+    safeUrl:
+      link.url.startsWith("https://") || link.url.startsWith("http://")
+        ? link.url
+        : "#",
+  }));
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-8 py-12">
@@ -111,20 +117,40 @@ export default async function SolutionDetailPage({ params }: PageProps) {
       )}
 
       {/* 외부 이동 CTA 버튼 — DESIGN_SYSTEM §7.1, A11y */}
-      <div className="flex items-center gap-3 mb-8">
-        <a
-          href={safeExternalUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`${title} 프로젝트 열기 (새 탭에서 열림)`}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 min-h-[44px]"
-        >
-          프로젝트 열기 ↗
-          <ExternalLink size={14} aria-hidden="true" />
-        </a>
-        {/* A11y 안내 텍스트 */}
-        <span className="text-xs text-slate-500 dark:text-slate-400">새 탭에서 열림</span>
-      </div>
+      {/* 첫 번째 링크: primary(filled), 나머지: outlined */}
+      {safeLinks.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 mb-8">
+          {safeLinks.map((link, idx) =>
+            idx === 0 ? (
+              <a
+                key={link.id}
+                href={link.safeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${title} ${link.label} (새 탭에서 열림)`}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 min-h-[44px]"
+              >
+                {link.label} ↗
+                <ExternalLink size={14} aria-hidden="true" />
+              </a>
+            ) : (
+              <a
+                key={link.id}
+                href={link.safeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${title} ${link.label} (새 탭에서 열림)`}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-indigo-600 dark:text-indigo-400 border border-indigo-600 dark:border-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 min-h-[44px]"
+              >
+                {link.label} ↗
+                <ExternalLink size={14} aria-hidden="true" />
+              </a>
+            )
+          )}
+          {/* A11y 안내 텍스트 */}
+          <span className="text-xs text-slate-500 dark:text-slate-400">새 탭에서 열림</span>
+        </div>
+      )}
 
       {/* 요약 */}
       <p className="text-base text-slate-700 dark:text-slate-300 mb-6 leading-relaxed">{summary}</p>

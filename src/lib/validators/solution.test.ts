@@ -14,7 +14,7 @@ const validBase = {
   slug: "my-project",
   title: "테스트 솔루션",
   summary: "짧은 요약",
-  externalUrl: "https://example.com",
+  links: [{ label: "프로젝트 열기", url: "https://example.com" }],
 };
 
 describe("solutionCreateSchema", () => {
@@ -35,6 +35,123 @@ describe("solutionCreateSchema", () => {
       published: false,
     });
     expect(result.success).toBe(true);
+  });
+
+  // ─────────────────────────────
+  // links 배열 검증
+  // ─────────────────────────────
+  it("links 가 1개이면 success 다 (최솟값)", () => {
+    const result = solutionCreateSchema.safeParse({
+      ...validBase,
+      links: [{ label: "데모", url: "https://demo.example.com" }],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("links 가 3개이면 success 다 (최댓값)", () => {
+    const result = solutionCreateSchema.safeParse({
+      ...validBase,
+      links: [
+        { label: "데모", url: "https://demo.example.com" },
+        { label: "소개", url: "https://about.example.com" },
+        { label: "문의", url: "https://contact.example.com" },
+      ],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("links 가 4개이면 fail 이다 (최대 3개 제약)", () => {
+    const result = solutionCreateSchema.safeParse({
+      ...validBase,
+      links: [
+        { label: "링크1", url: "https://a.example.com" },
+        { label: "링크2", url: "https://b.example.com" },
+        { label: "링크3", url: "https://c.example.com" },
+        { label: "링크4", url: "https://d.example.com" },
+      ],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("links 가 빈 배열이면 fail 이다 (최소 1개 제약)", () => {
+    const result = solutionCreateSchema.safeParse({
+      ...validBase,
+      links: [],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("links 미제공 시 fail 이다 (필수 필드)", () => {
+    const { links: _links, ...withoutLinks } = validBase;
+    const result = solutionCreateSchema.safeParse(withoutLinks);
+    expect(result.success).toBe(false);
+  });
+
+  it("link.label 이 50자이면 success 다 (경계값)", () => {
+    const result = solutionCreateSchema.safeParse({
+      ...validBase,
+      links: [{ label: "가".repeat(50), url: "https://example.com" }],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("link.label 이 51자이면 fail 이다", () => {
+    const result = solutionCreateSchema.safeParse({
+      ...validBase,
+      links: [{ label: "가".repeat(51), url: "https://example.com" }],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("link.label 이 빈 문자열이면 fail 이다 (trim 후 min(1))", () => {
+    const result = solutionCreateSchema.safeParse({
+      ...validBase,
+      links: [{ label: "   ", url: "https://example.com" }],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("link.url 이 http:// 로 시작하면 success 다", () => {
+    const result = solutionCreateSchema.safeParse({
+      ...validBase,
+      links: [{ label: "링크", url: "http://example.com" }],
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("link.url 이 javascript: 스키마면 fail 이다 (BLOCK-1)", () => {
+    const result = solutionCreateSchema.safeParse({
+      ...validBase,
+      links: [{ label: "링크", url: "javascript:alert(1)" }],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("link.url 이 data: 스키마면 fail 이다 (BLOCK-1)", () => {
+    const result = solutionCreateSchema.safeParse({
+      ...validBase,
+      links: [{ label: "링크", url: "data:text/html,<script>alert(1)</script>" }],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("link.url 이 올바른 URL 형식이 아니면 fail 이다", () => {
+    const result = solutionCreateSchema.safeParse({
+      ...validBase,
+      links: [{ label: "링크", url: "not-a-url" }],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("link.sortOrder 가 제공되면 그대로 통과한다", () => {
+    const result = solutionCreateSchema.safeParse({
+      ...validBase,
+      links: [{ label: "링크", url: "https://example.com", sortOrder: 2 }],
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.links[0].sortOrder).toBe(2);
+    }
   });
 
   // ─────────────────────────────
@@ -257,56 +374,9 @@ describe("solutionCreateSchema", () => {
   });
 
   // ─────────────────────────────
-  // externalUrl
+  // solutionLinkSchema 단독 검증
+  // (solutionCreateSchema의 links 배열 요소와 동일 규칙 — 참조용)
   // ─────────────────────────────
-  it("externalUrl 이 유효한 URL 이면 success 다", () => {
-    const result = solutionCreateSchema.safeParse({
-      ...validBase,
-      externalUrl: "https://github.com/my-org/my-repo",
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it("externalUrl 이 잘못된 형식이면 fail 이다", () => {
-    const result = solutionCreateSchema.safeParse({
-      ...validBase,
-      externalUrl: "not-a-url",
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it("externalUrl 이 빈 문자열이면 fail 이다", () => {
-    const result = solutionCreateSchema.safeParse({
-      ...validBase,
-      externalUrl: "",
-    });
-    expect(result.success).toBe(false);
-  });
-
-  // BLOCK-1: 위험 스키마 차단 — javascript:/data: URL 거부
-  it("javascript: 스키마 externalUrl 거부", () => {
-    const result = solutionCreateSchema.safeParse({
-      slug: "x",
-      title: "x",
-      summary: "x",
-      externalUrl: "javascript:alert(1)",
-      tags: [],
-      published: true,
-    });
-    expect(result.success).toBe(false);
-  });
-
-  it("data: 스키마 externalUrl 거부", () => {
-    const result = solutionCreateSchema.safeParse({
-      slug: "x",
-      title: "x",
-      summary: "x",
-      externalUrl: "data:text/html,<script>alert(1)</script>",
-      tags: [],
-      published: true,
-    });
-    expect(result.success).toBe(false);
-  });
 
   // ─────────────────────────────
   // tags

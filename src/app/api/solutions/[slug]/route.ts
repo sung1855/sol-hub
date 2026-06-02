@@ -21,6 +21,7 @@ export async function GET(
 
     const solution = await prisma.solution.findFirst({
       where: { slug, published: true },
+      include: { links: { orderBy: { sortOrder: "asc" } } },
     });
 
     if (!solution) {
@@ -127,11 +128,35 @@ export async function PATCH(
     oldThumbnailUrl !== null;
 
   try {
+    // links 분리 — 트랜잭션 내에서 기존 전체 삭제 후 새로 일괄 생성 (동기화 패턴)
+    const { links, ...solutionUpdateData } = parsed.data;
+
     // 슬러그 변경 시 트랜잭션으로 update + alias upsert + 새 slug 충돌 alias 정리 처리
     const updated = await prisma.$transaction(async (tx) => {
+      // links가 제공된 경우: 기존 전부 삭제 후 새로 생성 (동기화 패턴)
+      if (links !== undefined) {
+        await tx.solutionLink.deleteMany({
+          where: { solutionId: existing.id },
+        });
+      }
+
       const u = await tx.solution.update({
         where: { slug },
-        data: parsed.data,
+        data: {
+          ...solutionUpdateData,
+          ...(links !== undefined
+            ? {
+                links: {
+                  create: links.map((link, idx) => ({
+                    label: link.label,
+                    url: link.url,
+                    sortOrder: link.sortOrder ?? idx,
+                  })),
+                },
+              }
+            : {}),
+        },
+        include: { links: { orderBy: { sortOrder: "asc" } } },
       });
 
       if (slugChanged) {

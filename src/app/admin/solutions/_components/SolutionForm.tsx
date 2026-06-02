@@ -21,16 +21,24 @@ import { MarkdownEditor } from "./MarkdownEditor";
 // ──────────────────────────────────────────
 // 타입 정의
 // ──────────────────────────────────────────
+
+/** 연결 URL 항목 */
+interface LinkItem {
+  label: string;
+  url: string;
+}
+
 interface InitialValues {
   slug: string;
   title: string;
   summary: string;
   description: string | null;
   thumbnailUrl: string | null;
-  externalUrl: string;
   tags: string[];
   published: boolean;
   categoryId: string | null;
+  /** 기존 등록된 링크 목록 */
+  links?: LinkItem[];
 }
 
 /** 카테고리 선택 옵션 */
@@ -55,7 +63,7 @@ interface FormPayload {
   summary: string;
   description: string | null;
   thumbnailUrl: string | null;
-  externalUrl: string;
+  links: { label: string; url: string; sortOrder: number }[];
   tags: string[];
   published: boolean;
   categoryId: string | null;
@@ -74,7 +82,12 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(
     initial?.thumbnailUrl ?? null
   );
-  const [externalUrl, setExternalUrl] = useState(initial?.externalUrl ?? "");
+  // links 배열 상태 — 초기값: initial.links 또는 빈 항목 1개
+  const [links, setLinks] = useState<LinkItem[]>(
+    initial?.links && initial.links.length > 0
+      ? initial.links
+      : [{ label: "", url: "" }]
+  );
   // tags 배열을 콤마 구분 문자열로 관리
   const [tagsRaw, setTagsRaw] = useState(initial?.tags?.join(", ") ?? "");
   const [published, setPublished] = useState(initial?.published ?? true);
@@ -87,6 +100,30 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // ──────────────────────────────────────────
+  // 링크 항목 조작 핸들러
+  // ──────────────────────────────────────────
+
+  /** 링크 항목 필드 변경 */
+  function handleLinkChange(idx: number, field: "label" | "url", value: string) {
+    setLinks((prev) =>
+      prev.map((item, i) => (i === idx ? { ...item, [field]: value } : item))
+    );
+  }
+
+  /** 링크 항목 추가 (최대 3개) */
+  function handleAddLink() {
+    if (links.length < 3) {
+      setLinks((prev) => [...prev, { label: "", url: "" }]);
+    }
+  }
+
+  /** 링크 항목 삭제 (최소 1개 유지 — 첫 항목만 있을 때 버튼 비활성) */
+  function handleRemoveLink(idx: number) {
+    if (links.length <= 1) return;
+    setLinks((prev) => prev.filter((_, i) => i !== idx));
+  }
 
   // ──────────────────────────────────────────
   // 제출 핸들러
@@ -103,12 +140,17 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
       .map((t) => t.trim())
       .filter(Boolean);
 
+    // 빈 항목(label·url 모두 빈 문자열) 필터링 후 sortOrder 부여
+    const filteredLinks = links
+      .filter((l) => l.label.trim() !== "" || l.url.trim() !== "")
+      .map((l, idx) => ({ label: l.label.trim(), url: l.url.trim(), sortOrder: idx }));
+
     const payload: FormPayload = {
       title,
       summary,
       description: description || null,
       thumbnailUrl,
-      externalUrl,
+      links: filteredLinks,
       tags,
       published,
       // sentinel("__none__") 또는 빈 문자열이면 null로 변환 — backend가 null을 받아 미분류로 처리
@@ -275,24 +317,76 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
         )}
       </div>
 
-      {/* 외부 URL */}
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="externalUrl">외부 프로젝트 URL</Label>
-        <Input
-          id="externalUrl"
-          name="externalUrl"
-          type="url"
-          value={externalUrl}
-          onChange={(e) => setExternalUrl(e.target.value)}
-          required
-          placeholder="https://example.com"
-          aria-describedby={fieldErrors.externalUrl ? "externalUrl-error" : undefined}
-        />
-        {fieldErrors.externalUrl?.[0] && (
-          <p id="externalUrl-error" className="text-sm text-red-700">
-            {fieldErrors.externalUrl[0]}
-          </p>
+      {/* 연결 URL — 최소 1개, 최대 3개 */}
+      <div className="flex flex-col gap-3">
+        <Label>연결 URL <span className="text-xs text-muted-foreground">(최소 1개, 최대 3개)</span></Label>
+
+        {links.map((link, idx) => (
+          <div key={idx} className="flex flex-col gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-muted-foreground">링크 {idx + 1}</span>
+              {/* 항목 삭제 버튼 — 1개일 때 비활성 */}
+              <button
+                type="button"
+                onClick={() => handleRemoveLink(idx)}
+                disabled={links.length <= 1}
+                aria-label={`링크 ${idx + 1} 삭제`}
+                className="text-xs text-red-600 hover:text-red-700 disabled:text-slate-300 disabled:cursor-not-allowed transition-colors"
+              >
+                삭제
+              </button>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Input
+                id={`link-label-${idx}`}
+                value={link.label}
+                onChange={(e) => handleLinkChange(idx, "label", e.target.value)}
+                placeholder="예: 데모 사이트"
+                maxLength={50}
+                aria-label={`링크 ${idx + 1} 레이블`}
+                aria-describedby={fieldErrors[`links.${idx}.label`] ? `link-label-${idx}-error` : undefined}
+              />
+              {fieldErrors[`links.${idx}.label`]?.[0] && (
+                <p id={`link-label-${idx}-error`} className="text-sm text-red-700">
+                  {fieldErrors[`links.${idx}.label`][0]}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Input
+                id={`link-url-${idx}`}
+                type="url"
+                value={link.url}
+                onChange={(e) => handleLinkChange(idx, "url", e.target.value)}
+                placeholder="https://..."
+                aria-label={`링크 ${idx + 1} URL`}
+                aria-describedby={fieldErrors[`links.${idx}.url`] ? `link-url-${idx}-error` : undefined}
+              />
+              {fieldErrors[`links.${idx}.url`]?.[0] && (
+                <p id={`link-url-${idx}-error`} className="text-sm text-red-700">
+                  {fieldErrors[`links.${idx}.url`][0]}
+                </p>
+              )}
+            </div>
+          </div>
+        ))}
+
+        {/* links 배열 전체 에러 */}
+        {fieldErrors.links?.[0] && (
+          <p className="text-sm text-red-700">{fieldErrors.links[0]}</p>
         )}
+
+        {/* 추가 버튼 — 3개 미만일 때만 활성 */}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={handleAddLink}
+          disabled={links.length >= 3}
+          className="self-start"
+        >
+          + 추가
+        </Button>
       </div>
 
       {/* 카테고리 셀렉트 */}

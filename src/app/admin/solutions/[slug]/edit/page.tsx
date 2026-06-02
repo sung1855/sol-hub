@@ -25,7 +25,11 @@ export default async function EditSolutionPage({ params, searchParams }: Props) 
     auth(),
     prisma.solution.findUnique({
       where: { slug },
-      include: { assets: { orderBy: { sortOrder: "asc" } } },
+      include: {
+        assets: { orderBy: { sortOrder: "asc" } },
+        // links 포함 — 편집 폼의 초기값으로 사용
+        links: { orderBy: { sortOrder: "asc" } },
+      },
     }),
     prisma.category.findMany({
       orderBy: { sortOrder: "asc" },
@@ -79,10 +83,11 @@ export default async function EditSolutionPage({ params, searchParams }: Props) 
           summary: solution.summary,
           description: solution.description,
           thumbnailUrl: solution.thumbnailUrl,
-          externalUrl: solution.externalUrl,
           tags: solution.tags,
           published: solution.published,
           categoryId: solution.categoryId,
+          // links: 편집 폼 초기값으로 전달 (sortOrder asc 정렬)
+          links: solution.links.map((l) => ({ label: l.label, url: l.url })),
         }}
         submitUrl={`/api/solutions/${slug}`}
         submitMethod="PATCH"

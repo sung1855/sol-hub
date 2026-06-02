@@ -50,7 +50,25 @@ async function main() {
   // 본문은 Markdown 렌더 데모용으로 H2/리스트/코드/링크/인용을 골고루 포함
   // 솔루션 → 카테고리 매핑 (slug 기반)
   // categoryMap은 위에서 upsert한 카테고리 id를 담고 있음
-  const solutions = [
+  // links 타입 정의 (시드용)
+  interface SeedLink {
+    label: string;
+    url: string;
+    sortOrder: number;
+  }
+  interface SeedSolution {
+    slug: string;
+    title: string;
+    summary: string;
+    description: string;
+    thumbnailUrl: string;
+    tags: string[];
+    published: boolean;
+    categoryId: string;
+    links: SeedLink[];
+  }
+
+  const solutions: SeedSolution[] = [
     {
       slug: "3d-planner",
       title: "3D Planner",
@@ -79,10 +97,12 @@ scene.add({ type: "desk", w: 1400, d: 700, h: 720 });
 
 자세한 데모는 [공식 문서](https://github.com/example/3d-planner)에서 확인하세요.`,
       thumbnailUrl: "/seed/3d-planner.svg",
-      externalUrl: "https://github.com/example/3d-planner",
       tags: ["3d", "threejs", "planner", "interactive"],
       published: true,
       categoryId: categoryMap["graphics-3d"],
+      links: [
+        { label: "프로젝트 열기", url: "https://github.com/example/3d-planner", sortOrder: 0 },
+      ],
     },
     {
       slug: "kanban-lite",
@@ -109,10 +129,12 @@ scene.add({ type: "desk", w: 1400, d: 700, h: 720 });
 
 > "도구가 도구보다 먼저 보이지 말 것" — 디자인 원칙.`,
       thumbnailUrl: "/seed/kanban-lite.svg",
-      externalUrl: "https://github.com/example/kanban-lite",
       tags: ["kanban", "react", "dnd", "productivity"],
       published: true,
       categoryId: categoryMap["productivity"],
+      links: [
+        { label: "프로젝트 열기", url: "https://github.com/example/kanban-lite", sortOrder: 0 },
+      ],
     },
     {
       slug: "diagram-studio",
@@ -139,10 +161,12 @@ sequenceDiagram
 
 > 코드로 그리는 다이어그램은 git diff로 변경 내역을 추적할 수 있어 팀 협업에 유리합니다.`,
       thumbnailUrl: "/seed/diagram-studio.svg",
-      externalUrl: "https://github.com/example/diagram-studio",
       tags: ["diagram", "mermaid", "erd", "flowchart"],
       published: true,
       categoryId: categoryMap["developer-tools"],
+      links: [
+        { label: "프로젝트 열기", url: "https://github.com/example/diagram-studio", sortOrder: 0 },
+      ],
     },
     {
       slug: "regex-tester",
@@ -168,10 +192,12 @@ sequenceDiagram
 
 > 사내 코드 리뷰에서 정규식 검증 시간을 80% 이상 단축했습니다.`,
       thumbnailUrl: "/seed/regex-tester.svg",
-      externalUrl: "https://github.com/example/regex-tester",
       tags: ["regex", "developer-tools", "playground", "javascript"],
       published: true,
       categoryId: categoryMap["developer-tools"],
+      links: [
+        { label: "프로젝트 열기", url: "https://github.com/example/regex-tester", sortOrder: 0 },
+      ],
     },
     {
       slug: "json-formatter",
@@ -202,10 +228,12 @@ curl -s https://api.example.com/users | json-formatter --sort
 
 > 모든 데이터는 브라우저 안에서만 처리됩니다 — 서버로 절대 전송하지 않습니다.`,
       thumbnailUrl: "/seed/json-formatter.svg",
-      externalUrl: "https://github.com/example/json-formatter",
       tags: ["json", "developer-tools", "formatter", "diff"],
       published: true,
       categoryId: categoryMap["developer-tools"],
+      links: [
+        { label: "프로젝트 열기", url: "https://github.com/example/json-formatter", sortOrder: 0 },
+      ],
     },
     // NSPACE 카드의 thumbnail은 자체 작성 SVG 일러스트(/seed/nspace.svg)를 사용한다.
     // 라이센스 안전 — 외부 사이트 자산 의존성 없음.
@@ -238,21 +266,35 @@ curl -s https://api.example.com/users | json-formatter --sort
 
 > "도면이 자료실 안에 갇히지 않고 협업의 중심이 되도록" — 서비스 핵심 가치.`,
       thumbnailUrl: "/seed/nspace.svg",
-      externalUrl: "https://nspace24.com/",
       tags: ["도면", "클라우드협업", "건축", "보안", "n-screen"],
       published: true,
       categoryId: categoryMap["collaboration"],
+      // NSPACE: 공식 사이트 + 문의 두 링크 시연 (다중 링크 기능 데모)
+      links: [
+        { label: "공식 사이트", url: "https://nspace24.com/", sortOrder: 0 },
+        { label: "문의", url: "https://nspace24.com/", sortOrder: 1 },
+      ],
     },
   ];
 
   for (const sol of solutions) {
     // 재시드 시 썸네일·설명·태그·createdById 변경이 즉시 반영되도록 update에도 모든 필드 포함
     // createdById: 시드 솔루션은 모두 시드 admin이 등록한 것으로 backfill
-    const { slug, ...updatable } = sol;
+    // links: 기존 전체 삭제 후 재생성 — 멱등 보장
+    const { slug, links, ...updatable } = sol;
     const result = await prisma.solution.upsert({
       where: { slug },
-      update: { ...updatable, createdById: admin.id },
-      create: { ...sol, createdById: admin.id },
+      update: {
+        ...updatable,
+        createdById: admin.id,
+        links: { deleteMany: {}, create: links },
+      },
+      create: {
+        ...updatable,
+        slug,
+        createdById: admin.id,
+        links: { create: links },
+      },
     });
     console.log(`솔루션 upsert: ${result.slug} (${result.id})`);
   }

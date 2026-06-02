@@ -170,9 +170,25 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    // links 분리 — 트랜잭션 내 nested create로 처리
+    const { links, ...solutionData } = parsed.data;
+
     // createdById: 현재 세션 사용자 id — EDITOR 소유권 추적에 사용
+    // links: sortOrder 미제공 시 배열 인덱스를 기본값으로 사용
     const created = await prisma.solution.create({
-      data: { ...parsed.data, slug: resolvedSlug, createdById: session.user.id },
+      data: {
+        ...solutionData,
+        slug: resolvedSlug,
+        createdById: session.user.id,
+        links: {
+          create: links.map((link, idx) => ({
+            label: link.label,
+            url: link.url,
+            sortOrder: link.sortOrder ?? idx,
+          })),
+        },
+      },
+      include: { links: { orderBy: { sortOrder: "asc" } } },
     });
     // 감사 로그 (SECURITY_NOTES §7.3) — 민감 정보 제외
     audit("solution.create", { adminId: session.user.id, slug: created.slug });
