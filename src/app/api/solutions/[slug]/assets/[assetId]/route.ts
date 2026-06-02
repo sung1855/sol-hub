@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { hasRole } from "@/lib/authGuard";
+import { hasRole, canEditSolution } from "@/lib/authGuard";
 import { solutionAssetUpdateSchema } from "@/lib/validators/solutionAsset";
 import { deleteUploadFile } from "@/lib/uploadCleanup";
 import { logger } from "@/lib/logger";
@@ -54,18 +54,27 @@ export async function PATCH(
     );
   }
 
-  // asset 존재 확인 — slug까지 일치해야 함 (cross-solution 접근 차단)
+  // asset 존재 확인 — slug까지 일치해야 함, 부모 솔루션 createdById 포함 (소유 검사용)
   const existing = await prisma.solutionAsset.findFirst({
     where: {
       id: assetId,
       solution: { slug },
     },
+    include: { solution: { select: { createdById: true } } },
   });
 
   if (!existing) {
     return NextResponse.json(
       { error: { code: "not_found", message: "asset을 찾을 수 없습니다." } },
       { status: 404 }
+    );
+  }
+
+  // EDITOR 소유 검사 — 부모 솔루션의 createdById 기준
+  if (!canEditSolution(session, existing.solution.createdById)) {
+    return NextResponse.json(
+      { error: { code: "forbidden", message: "이 솔루션을 편집할 권한이 없습니다." } },
+      { status: 403 }
     );
   }
 
@@ -101,19 +110,27 @@ export async function DELETE(
 
   const { slug, assetId } = await params;
 
-  // asset 존재 확인 — slug까지 일치해야 함
+  // asset 존재 확인 — slug까지 일치해야 함, 부모 솔루션 createdById 포함 (소유 검사용)
   const existing = await prisma.solutionAsset.findFirst({
     where: {
       id: assetId,
       solution: { slug },
     },
-    select: { id: true, url: true },
+    include: { solution: { select: { createdById: true } } },
   });
 
   if (!existing) {
     return NextResponse.json(
       { error: { code: "not_found", message: "asset을 찾을 수 없습니다." } },
       { status: 404 }
+    );
+  }
+
+  // EDITOR 소유 검사 — 부모 솔루션의 createdById 기준
+  if (!canEditSolution(session, existing.solution.createdById)) {
+    return NextResponse.json(
+      { error: { code: "forbidden", message: "이 솔루션을 삭제할 권한이 없습니다." } },
+      { status: 403 }
     );
   }
 

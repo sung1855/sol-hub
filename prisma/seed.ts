@@ -246,12 +246,13 @@ curl -s https://api.example.com/users | json-formatter --sort
   ];
 
   for (const sol of solutions) {
-    // 재시드 시 썸네일·설명·태그 변경이 즉시 반영되도록 update에도 모든 필드 포함
+    // 재시드 시 썸네일·설명·태그·createdById 변경이 즉시 반영되도록 update에도 모든 필드 포함
+    // createdById: 시드 솔루션은 모두 시드 admin이 등록한 것으로 backfill
     const { slug, ...updatable } = sol;
     const result = await prisma.solution.upsert({
       where: { slug },
-      update: updatable,
-      create: sol,
+      update: { ...updatable, createdById: admin.id },
+      create: { ...sol, createdById: admin.id },
     });
     console.log(`솔루션 upsert: ${result.slug} (${result.id})`);
   }

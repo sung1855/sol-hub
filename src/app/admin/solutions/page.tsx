@@ -5,6 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { auth } from "@/lib/auth";
+import { canEditSolution } from "@/lib/authGuard";
 import { parseListQuery, PAGE_SIZE } from "@/lib/listQuery";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +38,9 @@ function formatDate(date: Date): string {
 }
 
 export default async function AdminSolutionsPage({ searchParams }: PageProps) {
+  // 세션 조회 — EDITOR 권한 분기에 사용
+  const session = await auth();
+
   // searchParams await (Next.js 16 async 패턴)
   const rawParams = await searchParams;
   const { q, tags, page } = parseListQuery(rawParams);
@@ -90,6 +95,8 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
         thumbnailUrl: true,
         published: true,
         createdAt: true,
+        // EDITOR 소유 판별용
+        createdById: true,
         category: {
           select: { name: true, slug: true },
         },
@@ -260,17 +267,35 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
 
                   {/* 편집/삭제 액션 */}
                   <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <Button variant="outline" size="sm" asChild>
-                        <Link href={`/admin/solutions/${solution.slug}/edit`}>
-                          편집
-                        </Link>
-                      </Button>
-                      <DeleteSolutionButton
-                        slug={solution.slug}
-                        title={solution.title}
-                      />
-                    </div>
+                    {(() => {
+                      // EDITOR는 자기 등록 솔루션만 편집/삭제 가능
+                      const editable = canEditSolution(session, solution.createdById);
+                      return (
+                        <div className="flex items-center justify-end gap-2">
+                          {editable ? (
+                            <Button variant="outline" size="sm" asChild>
+                              <Link href={`/admin/solutions/${solution.slug}/edit`}>
+                                편집
+                              </Link>
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled
+                              title="등록자만 편집할 수 있습니다."
+                            >
+                              편집
+                            </Button>
+                          )}
+                          <DeleteSolutionButton
+                            slug={solution.slug}
+                            title={solution.title}
+                            disabled={!editable}
+                          />
+                        </div>
+                      );
+                    })()}
                   </TableCell>
                 </TableRow>
               ))}

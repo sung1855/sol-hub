@@ -1,9 +1,11 @@
 // src/app/admin/solutions/[slug]/edit/page.tsx
 // 솔루션 편집 페이지 — 서버 컴포넌트 (폼 자체는 클라이언트)
 // Next.js 16에서 params는 Promise 타입
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
+import { auth } from "@/lib/auth";
+import { canEditSolution } from "@/lib/authGuard";
 import { SolutionForm } from "../../_components/SolutionForm";
 import { AssetManager } from "../../_components/AssetManager";
 
@@ -18,8 +20,9 @@ export default async function EditSolutionPage({ params, searchParams }: Props) 
   const [{ slug }, { created }] = await Promise.all([params, searchParams]);
   const justCreated = created === "1";
 
-  // 편집 대상 솔루션(asset 포함)과 카테고리 목록을 병렬 조회
-  const [solution, categories] = await Promise.all([
+  // 세션 및 편집 대상 솔루션(asset 포함)과 카테고리 목록을 병렬 조회
+  const [session, solution, categories] = await Promise.all([
+    auth(),
     prisma.solution.findUnique({
       where: { slug },
       include: { assets: { orderBy: { sortOrder: "asc" } } },
@@ -32,6 +35,11 @@ export default async function EditSolutionPage({ params, searchParams }: Props) 
 
   if (!solution) {
     notFound();
+  }
+
+  // EDITOR 소유 검사 — 직접 URL 접근 시에도 차단
+  if (!canEditSolution(session, solution.createdById)) {
+    redirect("/admin/solutions");
   }
 
   return (

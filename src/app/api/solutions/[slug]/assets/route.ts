@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { hasRole } from "@/lib/authGuard";
+import { hasRole, canEditSolution } from "@/lib/authGuard";
 import { solutionAssetCreateSchema } from "@/lib/validators/solutionAsset";
 import { logger } from "@/lib/logger";
 
@@ -99,16 +99,24 @@ export async function POST(
     );
   }
 
-  // 솔루션 존재 확인
+  // 솔루션 존재 확인 — createdById 포함 (EDITOR 소유 검사용)
   const solution = await prisma.solution.findUnique({
     where: { slug },
-    select: { id: true },
+    select: { id: true, createdById: true },
   });
 
   if (!solution) {
     return NextResponse.json(
       { error: { code: "not_found", message: "솔루션을 찾을 수 없습니다." } },
       { status: 404 }
+    );
+  }
+
+  // EDITOR 소유 검사 — 자기 등록 솔루션에만 asset 추가 가능
+  if (!canEditSolution(session, solution.createdById)) {
+    return NextResponse.json(
+      { error: { code: "forbidden", message: "이 솔루션을 편집할 권한이 없습니다." } },
+      { status: 403 }
     );
   }
 

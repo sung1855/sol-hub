@@ -17,9 +17,11 @@ import {
 interface Props {
   slug: string;
   title: string;
+  /** EDITOR가 타인 소유 솔루션 행에 접근하지 못하도록 비활성화 */
+  disabled?: boolean;
 }
 
-export function DeleteSolutionButton({ slug, title }: Props) {
+export function DeleteSolutionButton({ slug, title, disabled = false }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -47,6 +49,20 @@ export function DeleteSolutionButton({ slug, title }: Props) {
     } finally {
       setDeleting(false);
     }
+  }
+
+  // disabled 상태: DialogTrigger 자체를 비활성화 버튼으로 대체
+  if (disabled) {
+    return (
+      <Button
+        variant="destructive"
+        size="sm"
+        disabled
+        title="등록자만 삭제할 수 있습니다."
+      >
+        삭제
+      </Button>
+    );
   }
 
   return (

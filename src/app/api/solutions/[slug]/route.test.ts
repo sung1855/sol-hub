@@ -70,6 +70,13 @@ function mockAdminSession() {
   });
 }
 
+// EDITOR 세션 mock 헬퍼 (id: "editor-id-1")
+function mockEditorSession() {
+  mockAuth.mockResolvedValue({
+    user: { id: "editor-id-1", email: "editor@example.com", role: "EDITOR" },
+  });
+}
+
 // $transaction 콜백 방식 mock 헬퍼 — 지정된 반환값으로 tx.solution.update를 mock
 function setupTransactionMock(updatedValue: unknown) {
   mockTransaction.mockImplementation((cb: unknown) => {
@@ -86,7 +93,7 @@ function setupTransactionMock(updatedValue: unknown) {
   });
 }
 
-// 기존 솔루션 fixture (thumbnailUrl null)
+// 기존 솔루션 fixture (thumbnailUrl null, createdById null — legacy 행)
 const existingSolution = {
   id: "sol-1",
   slug: "kanban-lite",
@@ -99,6 +106,19 @@ const existingSolution = {
   published: true,
   createdAt: new Date(),
   updatedAt: new Date(),
+  createdById: null,
+};
+
+// EDITOR 소유 솔루션 fixture
+const editorOwnedSolution = {
+  ...existingSolution,
+  createdById: "editor-id-1",
+};
+
+// 타인 소유 솔루션 fixture (EDITOR가 접근 불가)
+const otherOwnedSolution = {
+  ...existingSolution,
+  createdById: "other-user-id",
 };
 
 // 유효한 UUID
@@ -486,6 +506,64 @@ describe("PATCH /api/solutions/[slug]", () => {
     // slug 변경 없으므로 alias upsert 호출 0회
     expect(capturedUpsert!).not.toHaveBeenCalled();
   });
+
+  // ── EDITOR 소유 분기 케이스 ──────────────────────────────────────
+  it("EDITOR가 자기 소유 솔루션을 편집하면 200을 반환한다", async () => {
+    mockEditorSession();
+    mockFindUnique.mockResolvedValue(editorOwnedSolution);
+    setupTransactionMock({ ...editorOwnedSolution, title: "변경된 제목" });
+
+    const req = new NextRequest("http://test/api/solutions/kanban-lite", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "변경된 제목" }),
+    });
+
+    const res = await PATCH(req, {
+      params: Promise.resolve({ slug: "kanban-lite" }),
+    });
+
+    expect(res.status).toBe(200);
+  });
+
+  it("EDITOR가 타인 소유 솔루션을 편집하면 403 forbidden을 반환한다", async () => {
+    mockEditorSession();
+    mockFindUnique.mockResolvedValue(otherOwnedSolution);
+
+    const req = new NextRequest("http://test/api/solutions/kanban-lite", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "변경된 제목" }),
+    });
+
+    const res = await PATCH(req, {
+      params: Promise.resolve({ slug: "kanban-lite" }),
+    });
+
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error.code).toBe("forbidden");
+  });
+
+  it("EDITOR가 createdById=null 인 legacy 솔루션을 편집하면 403을 반환한다", async () => {
+    mockEditorSession();
+    // existingSolution.createdById === null
+    mockFindUnique.mockResolvedValue(existingSolution);
+
+    const req = new NextRequest("http://test/api/solutions/kanban-lite", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "변경된 제목" }),
+    });
+
+    const res = await PATCH(req, {
+      params: Promise.resolve({ slug: "kanban-lite" }),
+    });
+
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error.code).toBe("forbidden");
+  });
 });
 
 // ──────────────────────────────────────────────────────────────
@@ -673,5 +751,58 @@ describe("DELETE /api/solutions/[slug]", () => {
     // thumbnailUrl 정리 1번만 호출
     expect(mockDeleteUploadFile).toHaveBeenCalledTimes(1);
     expect(mockDeleteUploadFile).toHaveBeenCalledWith(localThumbnailUrl);
+  });
+
+  // ── EDITOR 소유 분기 케이스 ──────────────────────────────────────
+  it("EDITOR가 자기 소유 솔루션을 삭제하면 204를 반환한다", async () => {
+    mockEditorSession();
+    mockFindUnique.mockResolvedValue(editorOwnedSolution);
+    mockAssetFindMany.mockResolvedValue([]);
+    mockDelete.mockResolvedValue(editorOwnedSolution);
+
+    const req = new NextRequest("http://test/api/solutions/kanban-lite", {
+      method: "DELETE",
+    });
+
+    const res = await DELETE(req, {
+      params: Promise.resolve({ slug: "kanban-lite" }),
+    });
+
+    expect(res.status).toBe(204);
+  });
+
+  it("EDITOR가 타인 소유 솔루션을 삭제하면 403 forbidden을 반환한다", async () => {
+    mockEditorSession();
+    mockFindUnique.mockResolvedValue(otherOwnedSolution);
+
+    const req = new NextRequest("http://test/api/solutions/kanban-lite", {
+      method: "DELETE",
+    });
+
+    const res = await DELETE(req, {
+      params: Promise.resolve({ slug: "kanban-lite" }),
+    });
+
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error.code).toBe("forbidden");
+  });
+
+  it("EDITOR가 createdById=null 인 legacy 솔루션을 삭제하면 403을 반환한다", async () => {
+    mockEditorSession();
+    // existingSolution.createdById === null
+    mockFindUnique.mockResolvedValue(existingSolution);
+
+    const req = new NextRequest("http://test/api/solutions/kanban-lite", {
+      method: "DELETE",
+    });
+
+    const res = await DELETE(req, {
+      params: Promise.resolve({ slug: "kanban-lite" }),
+    });
+
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error.code).toBe("forbidden");
   });
 });

@@ -325,6 +325,7 @@ describe("POST /api/solutions", () => {
       published: true,
       createdAt: new Date(),
       updatedAt: new Date(),
+      createdById: "admin-id-1",
     };
     mockCreate.mockResolvedValue(fakeSolution);
 
@@ -339,6 +340,12 @@ describe("POST /api/solutions", () => {
 
     const body = await res.json();
     expect(body.data.slug).toBe("new-solution");
+    // createdById가 세션 사용자 id로 설정되어야 함
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ createdById: "admin-id-1" }),
+      })
+    );
   });
 
   it("prisma.create 가 P2002(unique 위반) 이면 409 와 error.code='slug_conflict' 를 반환한다", async () => {

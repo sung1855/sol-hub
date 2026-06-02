@@ -18,6 +18,7 @@ ADR-0001: PostgreSQL + Prisma.
 | externalUrl | String | not null | "프로젝트 열기" 버튼의 목적지 |
 | tags | String[] | default `[]` | 태그 배열 (Postgres text[]) |
 | published | Boolean | default `true` | 비공개 저장용 플래그 |
+| createdById | String | nullable, FK → AdminUser.id, SetNull | 등록자 (EDITOR 소유 추적용) |
 | createdAt | DateTime | default now() | |
 | updatedAt | DateTime | @updatedAt | |
 

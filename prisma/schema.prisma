@@ -36,9 +36,13 @@ model Solution {
   category     Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   // 추가 스크린샷 — BACKLOG §1.2 (D3)
   assets       SolutionAsset[]
+  // 등록자 연결 — nullable (마이그레이션 이전 행은 null), SetNull onDelete
+  createdById  String?
+  createdBy    AdminUser?           @relation("SolutionCreator", fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([published, createdAt])
   @@index([categoryId])
+  @@index([createdById])
 }
 
 // 솔루션 추가 스크린샷 모델 — BACKLOG §1.2 (D3)
@@ -80,10 +84,12 @@ model SolutionSlugAlias {
 }
 
 model AdminUser {
-  id           String    @id @default(cuid())
-  email        String    @unique
+  id           String     @id @default(cuid())
+  email        String     @unique
   passwordHash String
   // 역할 enum — 기존 admin은 default ADMIN으로 자동 채워짐
-  role         AdminRole @default(ADMIN)
-  createdAt    DateTime  @default(now())
+  role         AdminRole  @default(ADMIN)
+  createdAt    DateTime   @default(now())
+  // 등록한 솔루션 목록 — SolutionCreator 역참조
+  solutions    Solution[] @relation("SolutionCreator")
 }

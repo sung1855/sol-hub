@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
-// DB mock
+// DB mock — createdById 포함 (EDITOR 소유 검사용)
 vi.mock("@/lib/db", () => ({
   prisma: {
     solution: {
@@ -37,10 +37,14 @@ function mockAdminSession() {
   });
 }
 
-// 공개 솔루션 fixture
-const publishedSolution = { id: "sol-1", published: true };
+// 공개 솔루션 fixture (createdById null — GET용)
+const publishedSolution = { id: "sol-1", published: true, createdById: null };
 // 비공개 솔루션 fixture
-const unpublishedSolution = { id: "sol-2", published: false };
+const unpublishedSolution = { id: "sol-2", published: false, createdById: null };
+// EDITOR 소유 솔루션 fixture
+const editorOwnedSolution = { id: "sol-3", published: true, createdById: "editor-1" };
+// 타인 소유 솔루션 fixture
+const otherOwnedSolution = { id: "sol-4", published: true, createdById: "other-user" };
 
 // asset fixture
 const assetFixture = {
@@ -131,11 +135,12 @@ describe("POST /api/solutions/[slug]/assets", () => {
     expect(body.error.code).toBe("unauthorized");
   });
 
-  it("EDITOR 권한도 POST 가능하다 (write 권한 보유)", async () => {
+  it("EDITOR가 자기 소유 솔루션에 asset을 POST하면 201을 반환한다", async () => {
     mockAuth.mockResolvedValue({
       user: { id: "editor-1", email: "editor@example.com", role: "EDITOR" },
     });
-    mockFindUnique.mockResolvedValue({ id: "sol-1" });
+    // createdById가 자기 id인 솔루션
+    mockFindUnique.mockResolvedValue(editorOwnedSolution);
     mockCreate.mockResolvedValue(assetFixture);
 
     const req = new NextRequest("http://test/api/solutions/nspace/assets", {
@@ -147,6 +152,46 @@ describe("POST /api/solutions/[slug]/assets", () => {
     const res = await POST(req, { params: Promise.resolve({ slug: "nspace" }) });
 
     expect(res.status).toBe(201);
+  });
+
+  it("EDITOR가 타인 소유 솔루션에 asset을 POST하면 403을 반환한다", async () => {
+    mockAuth.mockResolvedValue({
+      user: { id: "editor-1", email: "editor@example.com", role: "EDITOR" },
+    });
+    // createdById가 타인인 솔루션
+    mockFindUnique.mockResolvedValue(otherOwnedSolution);
+
+    const req = new NextRequest("http://test/api/solutions/nspace/assets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "/uploads/a.png" }),
+    });
+
+    const res = await POST(req, { params: Promise.resolve({ slug: "nspace" }) });
+
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error.code).toBe("forbidden");
+  });
+
+  it("EDITOR가 createdById=null 인 솔루션에 asset을 POST하면 403을 반환한다", async () => {
+    mockAuth.mockResolvedValue({
+      user: { id: "editor-1", email: "editor@example.com", role: "EDITOR" },
+    });
+    // createdById가 null인 솔루션 (legacy)
+    mockFindUnique.mockResolvedValue(publishedSolution);
+
+    const req = new NextRequest("http://test/api/solutions/nspace/assets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url: "/uploads/a.png" }),
+    });
+
+    const res = await POST(req, { params: Promise.resolve({ slug: "nspace" }) });
+
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error.code).toBe("forbidden");
   });
 
   it("솔루션이 없으면 404를 반환한다", async () => {

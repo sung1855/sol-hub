@@ -5,7 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { hasRole } from "@/lib/authGuard";
+import { hasRole, canEditSolution } from "@/lib/authGuard";
 import { solutionUpdateSchema } from "@/lib/validators/solution";
 import { deleteUploadFile } from "@/lib/uploadCleanup";
 import { audit, logger } from "@/lib/logger";
@@ -96,12 +96,20 @@ export async function PATCH(
     );
   }
 
-  // 수정 대상 존재 확인
+  // 수정 대상 존재 확인 — createdById 포함 (소유 검사용)
   const existing = await prisma.solution.findUnique({ where: { slug } });
   if (!existing) {
     return NextResponse.json(
       { error: { code: "not_found", message: "솔루션을 찾을 수 없습니다." } },
       { status: 404 }
+    );
+  }
+
+  // EDITOR 소유 검사 — 자기 등록 솔루션만 편집 가능
+  if (!canEditSolution(session, existing.createdById)) {
+    return NextResponse.json(
+      { error: { code: "forbidden", message: "이 솔루션을 편집할 권한이 없습니다." } },
+      { status: 403 }
     );
   }
 
@@ -201,12 +209,20 @@ export async function DELETE(
 
   const { slug } = await params;
 
-  // 삭제 대상 존재 확인
+  // 삭제 대상 존재 확인 — createdById 포함 (소유 검사용)
   const existing = await prisma.solution.findUnique({ where: { slug } });
   if (!existing) {
     return NextResponse.json(
       { error: { code: "not_found", message: "솔루션을 찾을 수 없습니다." } },
       { status: 404 }
+    );
+  }
+
+  // EDITOR 소유 검사 — 자기 등록 솔루션만 삭제 가능
+  if (!canEditSolution(session, existing.createdById)) {
+    return NextResponse.json(
+      { error: { code: "forbidden", message: "이 솔루션을 삭제할 권한이 없습니다." } },
+      { status: 403 }
     );
   }
 

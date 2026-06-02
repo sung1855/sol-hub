@@ -161,7 +161,10 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const created = await prisma.solution.create({ data: parsed.data });
+    // createdById: 현재 세션 사용자 id — EDITOR 소유권 추적에 사용
+    const created = await prisma.solution.create({
+      data: { ...parsed.data, createdById: session.user.id },
+    });
     // 감사 로그 (SECURITY_NOTES §7.3) — 민감 정보 제외
     audit("solution.create", { adminId: session.user.id, slug: created.slug });
     return NextResponse.json({ data: created }, { status: 201 });
