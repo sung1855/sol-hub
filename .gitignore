@@ -41,3 +41,6 @@ Thumbs.db
 # 팀 활동 로그 (훅이 생성, .gitkeep 만 추적)
 logs/*.log
 logs/*.jsonl
+
+# 운영 배포 dump 산출물 (비번 해시·자산 포함, 절대 커밋 금지)
+release/

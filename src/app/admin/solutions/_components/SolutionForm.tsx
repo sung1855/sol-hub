@@ -216,13 +216,8 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
         </div>
       )}
 
-      {/* 슬러그 — create 모드: 안내 문구만 표시, edit 모드: 수동 변경 가능 */}
-      {mode === "create" ? (
-        <div className="rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
-          URL은 제목에서 자동 생성됩니다 (예: &ldquo;3D Planner&rdquo; → <code>/solutions/3d-planner</code>).
-          필요하면 등록 후 편집 페이지에서 변경할 수 있습니다.
-        </div>
-      ) : (
+      {/* 슬러그 — edit 모드에서만 수동 변경 가능 (create 모드는 서버가 제목에서 자동 생성) */}
+      {mode === "edit" && (
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="slug">슬러그</Label>
           <Input
