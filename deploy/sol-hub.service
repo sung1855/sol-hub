@@ -1,0 +1,43 @@
+# sol-hub — systemd 서비스 유닛 (자체 VM 배포, ADR-0001)
+# 설치:
+#   sudo cp deploy/sol-hub.service /etc/systemd/system/sol-hub.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now sol-hub
+# 로그: journalctl -u sol-hub -f
+#
+# 전제: /var/www/sol-hub 에 빌드 완료(.next 존재), .env.local(권한 600) 배치,
+#       서비스 계정 solhub 소유. pnpm 은 corepack 로 /usr/bin/pnpm 에 노출.
+
+[Unit]
+Description=sol-hub (Next.js) production server
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=solhub
+Group=solhub
+WorkingDirectory=/var/www/sol-hub
+
+# next start 가 127.0.0.1:3000 에만 바인딩 — 외부 노출은 nginx 가 담당
+Environment=NODE_ENV=production
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=3000
+# DATABASE_URL / NEXTAUTH_URL / NEXTAUTH_SECRET 등은 .env.local 에서 보강 주입
+# (파일이 없어도 기동 실패하지 않도록 '-' 프리픽스)
+EnvironmentFile=-/var/www/sol-hub/.env.local
+
+ExecStart=/usr/bin/pnpm start
+Restart=always
+RestartSec=3
+
+# ── 하드닝 (defense in depth) ──────────────────────────
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+# 앱이 써야 하는 경로만 쓰기 허용: 업로드 디렉토리 + 빌드 캐시
+ReadWritePaths=/var/www/sol-hub/public/uploads /var/www/sol-hub/.next
+
+[Install]
+WantedBy=multi-user.target

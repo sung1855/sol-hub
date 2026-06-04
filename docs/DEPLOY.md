@@ -12,7 +12,7 @@
 |---|---|---|
 | Node.js | 20 LTS | CI와 동일 |
 | pnpm | 10.x | `package.json#packageManager` 또는 `corepack enable` |
-| PostgreSQL | 16 또는 17 | 관리형 권장(RDS/Neon/Supabase). Self-host도 가능 |
+| PostgreSQL | 16 또는 17 권장 | 13.x도 호환(자체 VM §3.4). 관리형 권장(RDS/Neon/Supabase) |
 | HTTPS 종단점 | 필수(권장) | HSTS 헤더 동작 전제 (ADR-0011) |
 | 시크릿 스토어 | 1Password / SOPS / 클라우드 시크릿 매니저 | `.env.local` 파일 형태 운영 환경 직접 배치 금지 |
 
@@ -72,7 +72,68 @@ pnpm start                               # 또는 PaaS의 자동 재시작
 
 - **Vercel**: Build Command = `pnpm build`, Install Command = `pnpm install --frozen-lockfile`. 마이그레이션은 빌드 단계 또는 별도 GitHub Actions에서 `prisma migrate deploy` 실행. 환경 변수는 Vercel Project Settings에서 등록. `public/uploads/`는 Vercel 서버리스에서 영속적 저장 불가 — S3/R2 전환 필요(M2 ADR 후보).
 - **Cloud Run / Fly.io**: 컨테이너 기반. Dockerfile 작성 + 영속 볼륨에 `public/uploads` 마운트.
-- **자체 VM**: pm2 또는 systemd 유닛으로 `pnpm start` 관리. `public/uploads` 백업 정책 별도.
+- **자체 VM**: pm2 또는 systemd 유닛으로 `pnpm start` 관리. `public/uploads` 백업 정책 별도. → 구체 절차는 **3.4** 참조.
+
+### 3.4 자체 VM — Ubuntu 24.04 + PostgreSQL 13 + nginx + systemd
+
+단일 인스턴스 + 기존 HTTPS 도메인(nginx 인증서 보유) 환경 기준. 산출물: [deploy/sol-hub.service](../deploy/sol-hub.service), [deploy/nginx/sol-hub.conf](../deploy/nginx/sol-hub.conf), [deploy/deploy.sh](../deploy/deploy.sh).
+
+> PostgreSQL은 16/17 권장이나, **13.x도 동작 호환**(스키마가 13 미지원 기능 미사용). Ubuntu 24.04 기본 저장소는 PG16이라 13은 PGDG apt 저장소로 설치.
+
+**1) 런타임 준비**
+```bash
+sudo apt update && sudo apt -y install curl ca-certificates gnupg git nginx
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -   # Node 20 LTS
+sudo apt -y install nodejs
+sudo corepack enable && corepack prepare pnpm@10.33.2 --activate    # pnpm 버전 고정
+sudo useradd --system --create-home --shell /usr/sbin/nologin solhub
+```
+
+**2) PostgreSQL 13 (PGDG)**
+```bash
+sudo install -d /usr/share/postgresql-common/pgdg
+sudo curl -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc --fail \
+  https://www.postgresql.org/media/keys/ACCC4CF8.asc
+echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] \
+https://apt.postgresql.org/pub/repos/apt noble-pgdg main" \
+  | sudo tee /etc/apt/sources.list.d/pgdg.list
+sudo apt update && sudo apt -y install postgresql-13   # → psql 13.x(최신 마이너)
+sudo -u postgres psql -c "CREATE ROLE solhub LOGIN PASSWORD '<DB_PW>';"
+sudo -u postgres psql -c "CREATE DATABASE sol_hub OWNER solhub;"
+```
+
+**3) 코드 배치 + `.env.local`**
+```bash
+sudo install -d -o solhub -g solhub /var/www
+sudo -u solhub git clone <REPO_URL> /var/www/sol-hub
+cd /var/www/sol-hub
+# .env.local 작성(소유 solhub, chmod 600):
+#   DATABASE_URL="postgresql://solhub:<DB_PW>@localhost:5432/sol_hub?schema=public"
+#   NEXTAUTH_URL="https://<도메인>"
+#   NEXTAUTH_SECRET="$(openssl rand -base64 32)"
+```
+> 자체 VM은 `.env.local` 파일 운영이 현실적이다(스크립트가 `dotenv -e .env.local`에 배선, Next 런타임도 자동 로드). 권한 `600` + 비루트 소유로 §6 체크리스트를 충족.
+
+**4) 빌드 · 마이그레이션 · 시드**
+```bash
+sudo -u solhub bash -c 'cd /var/www/sol-hub
+  pnpm install --frozen-lockfile
+  pnpm exec prisma generate
+  pnpm exec prisma migrate deploy
+  pnpm exec prisma db seed          # 최초 1회 — 이후 운영 데이터 있으면 재실행 금지
+  NODE_ENV=production pnpm build'
+```
+
+**5) systemd + nginx**
+```bash
+sudo cp deploy/sol-hub.service /etc/systemd/system/sol-hub.service
+sudo systemctl daemon-reload && sudo systemctl enable --now sol-hub
+sudo cp deploy/nginx/sol-hub.conf /etc/nginx/snippets/sol-hub.conf
+#   기존 443 server 블록에 include snippets/sol-hub.conf; 추가 후:
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+**이후 재배포**: `sudo -u solhub /var/www/sol-hub/deploy/deploy.sh`
 
 ---
 
