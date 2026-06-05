@@ -68,6 +68,19 @@ const nextConfig: NextConfig = {
     dangerouslyAllowSVG: true,
     // SVG 렌더 시 인라인 스크립트 차단 — 외부에서 주입될 가능성 0이지만 defense in depth
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
+    // 자체 서빙 자산(/uploads/, /seed/)의 path 화이트리스트.
+    // basePath 환경에서는 url 파라미터에 basePath가 prefix된 형태로 전달되므로
+    // basePath 포함 패턴도 함께 명시 (로컬 dev는 basePath="" 이라 첫 두 줄로 매칭).
+    localPatterns: [
+      { pathname: "/uploads/**" },
+      { pathname: "/seed/**" },
+      ...(subpath
+        ? [
+            { pathname: `${subpath}/uploads/**` },
+            { pathname: `${subpath}/seed/**` },
+          ]
+        : []),
+    ],
     // 외부 도메인은 ADR 후 명시적 화이트리스트 추가
     remotePatterns: [
       // 개발 전용 — 로컬 dev 서버의 /uploads/* (WARN-3)

@@ -24,18 +24,6 @@ export async function getSessionFromRequest(
     salt: COOKIE_NAME,
     secureCookie: isProd,
   });
-  // [임시 디버그] 401 원인 추적용 — 무조건 출력 (정상 확인 후 제거)
-  {
-    const cookieNames = req.cookies.getAll().map((c) => c.name);
-    const hasSession = cookieNames.includes(COOKIE_NAME);
-    const secretLen = (process.env.NEXTAUTH_SECRET ?? "").length;
-    // eslint-disable-next-line no-console
-    console.log(
-      `[debug getSession] hasToken=${!!token} sub=${token?.sub ?? "-"} role=${token?.role ?? "-"} ` +
-        `cookieName=${COOKIE_NAME} cookieFound=${hasSession} secretLen=${secretLen} ` +
-        `NODE_ENV=${process.env.NODE_ENV ?? "-"} allCookies=${cookieNames.join(",")}`,
-    );
-  }
   if (!token || !token.sub || !token.role) return null;
   const expiresMs = typeof token.exp === "number" ? token.exp * 1000 : Date.now();
   return {
