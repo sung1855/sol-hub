@@ -9,7 +9,6 @@ import {
   Info,
   Settings,
   Link2,
-  Image as ImageIcon,
   Save,
   Plus,
   X,
@@ -359,18 +358,8 @@ export function SolutionFormV2({
             </div>
           </section>
 
-          {/* 추가 스크린샷 카드 — edit 모드에서 children(AssetManager) 노출 */}
-          {mode === "edit" && children && (
-            <section className={cardCls}>
-              <div className={`${cardHeaderCls} flex justify-between items-center`}>
-                <h2 className="text-lg font-semibold flex items-center gap-2">
-                  <ImageIcon size={18} className="text-muted-foreground" aria-hidden="true" />
-                  추가 스크린샷
-                </h2>
-              </div>
-              <div className="p-6">{children}</div>
-            </section>
-          )}
+          {/* 추가 스크린샷 — children(AssetManagerV2)이 자체 카드 wrap을 가짐 */}
+          {mode === "edit" && children}
         </div>
         {/* === 왼쪽 컬럼 끝 === */}
 

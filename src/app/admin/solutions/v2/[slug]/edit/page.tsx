@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { canEditSolution } from "@/lib/authGuard";
 import { SolutionFormV2 } from "../../../_components/SolutionFormV2";
-import { AssetManager } from "../../../_components/AssetManager";
+import { AssetManagerV2 } from "../../../_components/AssetManagerV2";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -63,7 +63,7 @@ export default async function EditSolutionV2Page({ params, searchParams }: Props
         submitMethod="PATCH"
         categories={categories}
       >
-        <AssetManager
+        <AssetManagerV2
           solutionSlug={slug}
           initialAssets={solution.assets.map((a) => ({
             id: a.id,
@@ -71,7 +71,6 @@ export default async function EditSolutionV2Page({ params, searchParams }: Props
             caption: a.caption,
             sortOrder: a.sortOrder,
           }))}
-          showHeading={false}
         />
       </SolutionFormV2>
     </div>
