@@ -140,14 +140,9 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
       {/* 헤더 영역 */}
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-foreground">솔루션 관리</h1>
-        <div className="flex items-center gap-2">
-          <Button asChild variant="outline">
-            <Link href="/admin/solutions/v2/new">v2로 등록</Link>
-          </Button>
-          <Button asChild>
-            <Link href="/admin/solutions/new">새 솔루션</Link>
-          </Button>
-        </div>
+        <Button asChild>
+          <Link href="/admin/solutions/new">새 솔루션</Link>
+        </Button>
       </div>
 
       {/* 검색바 */}

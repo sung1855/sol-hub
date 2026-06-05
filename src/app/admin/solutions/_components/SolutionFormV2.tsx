@@ -142,7 +142,7 @@ export function SolutionFormV2({
         if (mode === "create") {
           const json = await res.json().catch(() => ({}));
           const newSlug = json?.data?.slug ?? slug;
-          router.push(`/admin/solutions/v2/${newSlug}/edit?created=1`);
+          router.push(`/admin/solutions/${newSlug}/edit?created=1`);
         } else {
           router.push("/admin/solutions");
         }

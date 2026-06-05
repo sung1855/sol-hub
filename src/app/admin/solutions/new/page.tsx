@@ -1,32 +1,22 @@
 // src/app/admin/solutions/new/page.tsx
-// 새 솔루션 등록 페이지 — 서버 컴포넌트 (폼 자체는 클라이언트)
-import Link from "next/link";
+// 새 솔루션 등록 페이지 — v2 디자인 (카드형 2-column 레이아웃)
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { SolutionForm } from "../_components/SolutionForm";
+import { SolutionFormV2 } from "../_components/SolutionFormV2";
 
 export default async function NewSolutionPage() {
-  // 카테고리 목록 조회 — sortOrder asc, id/name만 선택
+  const session = await auth();
+  if (!session?.user) redirect("/admin/login");
+
   const categories = await prisma.category.findMany({
     orderBy: { sortOrder: "asc" },
     select: { id: true, name: true },
   });
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
-      {/* 뒤로 가기 링크 */}
-      <div className="mb-6">
-        <Link
-          href="/admin/solutions"
-          className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-          aria-label="솔루션 목록으로 돌아가기"
-        >
-          ← 솔루션 목록
-        </Link>
-      </div>
-
-      <h1 className="text-2xl font-bold text-foreground mb-8">새 솔루션</h1>
-
-      <SolutionForm
+    <div className="max-w-[1600px] mx-auto px-4 sm:px-8 py-8">
+      <SolutionFormV2
         mode="create"
         submitUrl="/api/solutions"
         submitMethod="POST"
