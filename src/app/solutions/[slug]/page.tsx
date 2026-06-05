@@ -155,16 +155,19 @@ export default async function SolutionDetailPage({ params }: PageProps) {
           {summary}
         </p>
         {thumbnailUrl && (
-          <div className="aspect-video overflow-hidden rounded-lg mt-6 bg-slate-100 dark:bg-slate-800">
-            <Image
-              src={withBase(thumbnailUrl)}
-              alt={`${title} 썸네일`}
-              width={768}
-              height={432}
-              className="w-full h-full object-cover"
-              priority
-            />
-          </div>
+          <>
+            <hr className="my-6 border-slate-300 dark:border-slate-600" />
+            <div className="aspect-video overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
+              <Image
+                src={withBase(thumbnailUrl)}
+                alt={`${title} 썸네일`}
+                width={768}
+                height={432}
+                className="w-full h-full object-cover"
+                priority
+              />
+            </div>
+          </>
         )}
       </section>
 
