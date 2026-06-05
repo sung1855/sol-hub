@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 import { Badge } from "@/components/ui/badge";
 import { MarkdownRenderer } from "@/components/MarkdownRenderer";
 import { SolutionGallery } from "@/components/SolutionGallery";
+import { withBase } from "@/lib/basePath";
 
 interface PageProps {
   // Next.js 16: params는 Promise 타입
@@ -92,7 +93,7 @@ export default async function SolutionDetailPage({ params }: PageProps) {
       {thumbnailUrl && (
         <div className="aspect-video overflow-hidden rounded-lg mb-8 bg-slate-100 dark:bg-slate-800">
           <Image
-            src={thumbnailUrl}
+            src={withBase(thumbnailUrl)}
             alt={`${title} 썸네일`}
             width={768}
             height={432}

@@ -9,6 +9,7 @@ import type { Options as SanitizeSchema } from "rehype-sanitize";
 import rehypePrettyCode from "rehype-pretty-code";
 import type { Options as PrettyCodeOptions } from "rehype-pretty-code";
 import { cn } from "@/lib/utils";
+import { withBase } from "@/lib/basePath";
 
 // shiki 이중 테마 설정 — github-light (라이트) / github-dark (다크)
 // dual theme 출력 시 --shiki-light / --shiki-dark CSS 변수로 색상을 인라인 주입
@@ -162,7 +163,7 @@ export async function MarkdownRenderer({ source, className }: Props) {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 {...rest}
-                src={src}
+                src={src.startsWith("/") ? withBase(src) : src}
                 alt={alt ?? ""}
                 loading="lazy"
                 className="rounded-lg my-4"

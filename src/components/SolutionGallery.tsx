@@ -2,6 +2,7 @@
 // 솔루션 상세 페이지용 추가 스크린샷 갤러리 — D3
 // assets가 비어있으면 렌더하지 않음 (호출부에서 조건 없이 전달 가능)
 import Image from "next/image";
+import { withBase } from "@/lib/basePath";
 
 export interface GalleryAsset {
   id: string;
@@ -31,7 +32,7 @@ export function SolutionGallery({ assets }: Props) {
             {/* 이미지 — 16:9 비율 고정 */}
             <div className="relative aspect-video overflow-hidden rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
               <Image
-                src={asset.url}
+                src={withBase(asset.url)}
                 alt={asset.caption ?? `스크린샷 ${index + 1}`}
                 fill
                 className="object-cover"

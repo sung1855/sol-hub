@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { canEditSolution } from "@/lib/authGuard";
 import { parseListQuery, PAGE_SIZE } from "@/lib/listQuery";
+import { withBase } from "@/lib/basePath";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -215,7 +216,7 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
                     {solution.thumbnailUrl ? (
                       <div className="relative w-10 h-10 rounded overflow-hidden border border-border bg-muted">
                         <Image
-                          src={solution.thumbnailUrl}
+                          src={withBase(solution.thumbnailUrl)}
                           alt={`${solution.title} 썸네일`}
                           fill
                           className="object-cover"

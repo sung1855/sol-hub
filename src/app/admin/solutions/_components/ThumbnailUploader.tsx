@@ -61,7 +61,7 @@ export function ThumbnailUploader({ value, onChange }: Props) {
         <div className="relative w-full max-w-xs">
           <div className="relative w-full aspect-video rounded-md overflow-hidden border border-border">
             <Image
-              src={value}
+              src={withBase(value)}
               alt="썸네일 미리보기"
               fill
               className="object-cover"

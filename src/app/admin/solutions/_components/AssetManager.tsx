@@ -203,7 +203,7 @@ export function AssetManager({ solutionSlug, initialAssets }: Props) {
               {/* 썸네일 미리보기 */}
               <div className="relative w-24 h-16 flex-shrink-0 rounded overflow-hidden border border-border bg-muted">
                 <Image
-                  src={asset.url}
+                  src={withBase(asset.url)}
                   alt={asset.caption ?? `스크린샷 ${index + 1}`}
                   fill
                   className="object-cover"

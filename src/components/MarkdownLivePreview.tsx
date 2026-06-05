@@ -12,6 +12,7 @@ import remarkGfm from "remark-gfm";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { Options as SanitizeSchema } from "rehype-sanitize";
 import { cn } from "@/lib/utils";
+import { withBase } from "@/lib/basePath";
 
 // shiki 미사용이라 inline style/data-* 화이트리스트는 필요 없음.
 // 단, prose-* 스타일 일관성을 위해 className 정도만 허용.
@@ -80,7 +81,7 @@ export function MarkdownLivePreview({ source, className }: Props) {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 {...rest}
-                src={src}
+                src={src.startsWith("/") ? withBase(src) : src}
                 alt={alt ?? ""}
                 loading="lazy"
                 className="rounded-lg my-4"

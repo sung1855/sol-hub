@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { colorFor, initialsFrom } from "@/lib/cardPlaceholder";
+import { withBase } from "@/lib/basePath";
 
 // 카드에 필요한 최소 필드만 받음
 export interface SolutionCardProps {
@@ -51,7 +52,7 @@ export function SolutionCard({ solution }: SolutionCardProps) {
         <div className="aspect-video shrink-0 overflow-hidden bg-slate-100 dark:bg-slate-700">
           {thumbnailUrl ? (
             <Image
-              src={thumbnailUrl}
+              src={withBase(thumbnailUrl)}
               alt={`${title} 썸네일`}
               width={640}
               height={360}
