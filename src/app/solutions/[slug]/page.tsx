@@ -89,20 +89,6 @@ export default async function SolutionDetailPage({ params }: PageProps) {
         목록으로
       </Link>
 
-      {/* 썸네일 (있을 때만) */}
-      {thumbnailUrl && (
-        <div className="aspect-video overflow-hidden rounded-lg mb-8 bg-slate-100 dark:bg-slate-800">
-          <Image
-            src={withBase(thumbnailUrl)}
-            alt={`${title} 썸네일`}
-            width={768}
-            height={432}
-            className="w-full h-full object-cover"
-            priority
-          />
-        </div>
-      )}
-
       {/* 제목 */}
       <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-50 mb-4">{title}</h1>
 
@@ -160,7 +146,7 @@ export default async function SolutionDetailPage({ params }: PageProps) {
 
       {/* ── 본문 영역 — 각 섹션을 라벨 + 상단 구분선으로 분리 ── */}
 
-      {/* 요약 */}
+      {/* 요약 + 썸네일 */}
       <section className="mt-10 pt-8 border-t border-slate-300 dark:border-slate-600">
         <h2 className="text-sm font-semibold text-slate-500 dark:text-slate-400 mb-3">
           요약
@@ -168,6 +154,18 @@ export default async function SolutionDetailPage({ params }: PageProps) {
         <p className="text-base text-slate-700 dark:text-slate-300 leading-relaxed">
           {summary}
         </p>
+        {thumbnailUrl && (
+          <div className="aspect-video overflow-hidden rounded-lg mt-6 bg-slate-100 dark:bg-slate-800">
+            <Image
+              src={withBase(thumbnailUrl)}
+              alt={`${title} 썸네일`}
+              width={768}
+              height={432}
+              className="w-full h-full object-cover"
+              priority
+            />
+          </div>
+        )}
       </section>
 
       {/* 추가 스크린샷 갤러리 (D3) — assets 있을 때만 섹션 노출 */}
