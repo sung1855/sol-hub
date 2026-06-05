@@ -231,20 +231,24 @@ export function SolutionFormV2({
         </div>
       )}
 
-      {/* 폼 — Row 1은 items-stretch로 첫 카드 두 개의 높이를 동일하게 보장.
-          Row 2는 컬럼 단위 space-y-6로 자연 흐름. */}
-      <form id="solution-form-v2" onSubmit={handleSubmit} className="space-y-6">
-        {/* Row 1 — 기본 정보 + 설정 (높이 동일) */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
-          {/* 기본 정보 카드 — flex-col + body flex-1 → 카드 전체가 row 높이 채움 */}
-          <section className={`${cardCls} xl:col-span-8 flex flex-col`}>
+      {/* 폼 — 컬럼 단위 grid. 기본 정보 카드의 Markdown 에디터 minHeight를
+          크게 잡아 오른쪽 컬럼(설정 + 미디어/링크)의 초기 높이와 시각적으로 정렬. */}
+      <form
+        id="solution-form-v2"
+        onSubmit={handleSubmit}
+        className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start"
+      >
+        {/* ===== 왼쪽 컬럼 (xl:col-span-8) ===== */}
+        <div className="xl:col-span-8 space-y-6">
+          {/* 기본 정보 카드 */}
+          <section className={cardCls}>
             <div className={cardHeaderCls}>
               <h2 className="text-lg font-semibold flex items-center gap-2">
                 <Info size={18} className="text-muted-foreground" aria-hidden="true" />
                 기본 정보
               </h2>
             </div>
-            <div className="flex-1 p-6 space-y-5">
+            <div className="p-6 space-y-5">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 {/* 제목 */}
                 <div className="space-y-1.5">
@@ -344,6 +348,7 @@ export function SolutionFormV2({
                   value={description}
                   onChange={setDescription}
                   errorMessages={fieldErrors.description}
+                  minHeight="600px"
                 />
                 {fieldErrors.description?.[0] && (
                   <p id="description-error" className="text-sm text-red-700">
@@ -354,15 +359,32 @@ export function SolutionFormV2({
             </div>
           </section>
 
-          {/* 설정 카드 — Row 1 오른쪽 (flex-col + body flex-1로 기본 정보와 높이 동기화) */}
-          <section className={`${cardCls} xl:col-span-4 flex flex-col`}>
+          {/* 추가 스크린샷 카드 — edit 모드에서 children(AssetManager) 노출 */}
+          {mode === "edit" && children && (
+            <section className={cardCls}>
+              <div className={`${cardHeaderCls} flex justify-between items-center`}>
+                <h2 className="text-lg font-semibold flex items-center gap-2">
+                  <ImageIcon size={18} className="text-muted-foreground" aria-hidden="true" />
+                  추가 스크린샷
+                </h2>
+              </div>
+              <div className="p-6">{children}</div>
+            </section>
+          )}
+        </div>
+        {/* === 왼쪽 컬럼 끝 === */}
+
+        {/* ===== 오른쪽 컬럼 (xl:col-span-4) ===== */}
+        <div className="xl:col-span-4 space-y-6">
+          {/* 설정 카드 */}
+          <section className={cardCls}>
             <div className={cardHeaderCls}>
               <h2 className="text-lg font-semibold flex items-center gap-2">
                 <Settings size={18} className="text-muted-foreground" aria-hidden="true" />
                 설정
               </h2>
             </div>
-            <div className="flex-1 p-6 space-y-5">
+            <div className="p-6 space-y-5">
               {/* 공개 상태 — toggle */}
               <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700 rounded-lg">
                 <div>
@@ -426,29 +448,9 @@ export function SolutionFormV2({
               </div>
             </div>
           </section>
-        </div>
-        {/* === Row 1 끝 === */}
-
-        {/* Row 2 — 추가 스크린샷(edit 모드만) + 미디어 및 링크.
-            create 모드에서는 추가 스크린샷 카드가 없어 미디어/링크가
-            오른쪽(col-start-9) 자리만 차지하고 왼쪽 8칸은 비움. */}
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-          {mode === "edit" && children && (
-            <section className={`${cardCls} xl:col-span-8`}>
-              <div className={`${cardHeaderCls} flex justify-between items-center`}>
-                <h2 className="text-lg font-semibold flex items-center gap-2">
-                  <ImageIcon size={18} className="text-muted-foreground" aria-hidden="true" />
-                  추가 스크린샷
-                </h2>
-              </div>
-              <div className="p-6">{children}</div>
-            </section>
-          )}
 
           {/* 미디어 및 링크 카드 */}
-          <section
-            className={`${cardCls} xl:col-span-4 ${mode === "create" ? "xl:col-start-9" : ""}`}
-          >
+          <section className={cardCls}>
             <div className={cardHeaderCls}>
               <h2 className="text-lg font-semibold flex items-center gap-2">
                 <Link2 size={18} className="text-muted-foreground" aria-hidden="true" />

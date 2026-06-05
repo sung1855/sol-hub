@@ -25,9 +25,11 @@ interface Props {
   // 폼 검증 에러 표시용
   errorMessages?: string[];
   id?: string;
+  /** 편집/미리보기 영역 최소 높이 (Tailwind 임의값 또는 px 값). 기본 "300px". */
+  minHeight?: string;
 }
 
-export function MarkdownEditor({ value, onChange, id }: Props) {
+export function MarkdownEditor({ value, onChange, id, minHeight = "300px" }: Props) {
   // 3-state 모드 상태 — localStorage에서 마지막 모드 복원, 기본값 edit
   const [mode, setMode] = useState<Mode>(() => {
     if (typeof window === "undefined") return "edit";
@@ -222,7 +224,8 @@ export function MarkdownEditor({ value, onChange, id }: Props) {
             rows={10}
             maxLength={50000}
             placeholder="Markdown 형식으로 작성할 수 있습니다."
-            className="font-mono resize-y min-h-[300px] max-h-[60vh] overflow-auto"
+            style={{ minHeight }}
+            className="font-mono resize-y max-h-[80vh] overflow-auto"
           />
         )}
 
@@ -231,7 +234,8 @@ export function MarkdownEditor({ value, onChange, id }: Props) {
           // 미리보기 패널 — 다크 변형
           <div
             data-testid="markdown-preview-panel"
-            className="p-4 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 min-h-[300px] max-h-[60vh] overflow-auto"
+            style={{ minHeight }}
+            className="p-4 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 max-h-[80vh] overflow-auto"
           >
             {value.trim() ? (
               <MarkdownLivePreview source={value} />
