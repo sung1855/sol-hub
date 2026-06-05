@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { AuthProvider } from "@/components/AuthProvider";
 import { pretendard } from "./fonts";
 import "./globals.css";
 
@@ -34,6 +35,7 @@ export default async function RootLayout({
         />
       </head>
       <body className="font-sans bg-background text-foreground min-h-screen flex flex-col">
+        <AuthProvider>
         {/* 스킵 링크 — DESIGN_SYSTEM §7.2 A11y */}
         <a
           href="#main-content"
@@ -70,6 +72,7 @@ export default async function RootLayout({
             </p>
           </div>
         </footer>
+        </AuthProvider>
       </body>
     </html>
   );
