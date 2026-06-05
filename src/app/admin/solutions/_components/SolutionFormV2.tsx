@@ -458,40 +458,46 @@ export function SolutionFormV2({
                 {links.map((link, idx) => (
                   <div
                     key={idx}
-                    className="p-3 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-900/40 space-y-2 relative group"
+                    className="p-3 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-900/40 group flex items-center gap-3"
                   >
+                    {/* 좌측: 링크 명 + URL 입력 (세로) */}
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <input
+                        type="text"
+                        value={link.label}
+                        onChange={(e) => handleLinkChange(idx, "label", e.target.value)}
+                        placeholder="링크 명 (예: 공식 사이트)"
+                        maxLength={50}
+                        className="w-full px-2 py-1.5 bg-card border border-slate-200 dark:border-slate-700 rounded text-sm outline-none focus:border-indigo-500"
+                        aria-label={`링크 ${idx + 1} 링크 명`}
+                      />
+                      <input
+                        type="url"
+                        value={link.url}
+                        onChange={(e) => handleLinkChange(idx, "url", e.target.value)}
+                        placeholder="https://..."
+                        className="w-full px-2 py-1.5 bg-card border border-slate-200 dark:border-slate-700 rounded text-sm text-muted-foreground outline-none focus:border-indigo-500"
+                        aria-label={`링크 ${idx + 1} URL`}
+                      />
+                      {fieldErrors[`links.${idx}.label`]?.[0] && (
+                        <p className="text-sm text-red-700">{fieldErrors[`links.${idx}.label`][0]}</p>
+                      )}
+                      {fieldErrors[`links.${idx}.url`]?.[0] && (
+                        <p className="text-sm text-red-700">{fieldErrors[`links.${idx}.url`][0]}</p>
+                      )}
+                    </div>
+                    {/* 우측: hover 시 휴지통 — 우측 중앙 정렬 */}
                     {links.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveLink(idx)}
-                        aria-label={`링크 ${idx + 1} 삭제`}
-                        className="absolute top-2 right-2 p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        <Trash2 size={16} aria-hidden="true" />
-                      </button>
-                    )}
-                    <input
-                      type="text"
-                      value={link.label}
-                      onChange={(e) => handleLinkChange(idx, "label", e.target.value)}
-                      placeholder="링크 명 (예: 공식 사이트)"
-                      maxLength={50}
-                      className="w-full px-2 py-1.5 bg-card border border-slate-200 dark:border-slate-700 rounded text-sm outline-none focus:border-indigo-500"
-                      aria-label={`링크 ${idx + 1} 링크 명`}
-                    />
-                    <input
-                      type="url"
-                      value={link.url}
-                      onChange={(e) => handleLinkChange(idx, "url", e.target.value)}
-                      placeholder="https://..."
-                      className="w-full px-2 py-1.5 bg-card border border-slate-200 dark:border-slate-700 rounded text-sm text-muted-foreground outline-none focus:border-indigo-500"
-                      aria-label={`링크 ${idx + 1} URL`}
-                    />
-                    {fieldErrors[`links.${idx}.label`]?.[0] && (
-                      <p className="text-sm text-red-700">{fieldErrors[`links.${idx}.label`][0]}</p>
-                    )}
-                    {fieldErrors[`links.${idx}.url`]?.[0] && (
-                      <p className="text-sm text-red-700">{fieldErrors[`links.${idx}.url`][0]}</p>
+                      <div className="flex opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveLink(idx)}
+                          aria-label={`링크 ${idx + 1} 삭제`}
+                          className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded"
+                        >
+                          <Trash2 size={16} aria-hidden="true" />
+                        </button>
+                      </div>
                     )}
                   </div>
                 ))}
