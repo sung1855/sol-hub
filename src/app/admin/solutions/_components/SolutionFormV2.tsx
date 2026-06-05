@@ -11,7 +11,7 @@ import {
   Link2,
   Save,
   Plus,
-  X,
+  Trash2,
   ChevronDown,
   ChevronRight,
 } from "lucide-react";
@@ -335,7 +335,7 @@ export function SolutionFormV2({
                   value={description}
                   onChange={setDescription}
                   errorMessages={fieldErrors.description}
-                  minHeight="600px"
+                  minHeight="300px"
                 />
                 {fieldErrors.description?.[0] && (
                   <p id="description-error" className="text-sm text-red-700">
@@ -465,9 +465,9 @@ export function SolutionFormV2({
                         type="button"
                         onClick={() => handleRemoveLink(idx)}
                         aria-label={`링크 ${idx + 1} 삭제`}
-                        className="absolute top-2 right-2 text-muted-foreground hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="absolute top-2 right-2 p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded opacity-0 group-hover:opacity-100 transition-opacity"
                       >
-                        <X size={18} aria-hidden="true" />
+                        <Trash2 size={16} aria-hidden="true" />
                       </button>
                     )}
                     <input
