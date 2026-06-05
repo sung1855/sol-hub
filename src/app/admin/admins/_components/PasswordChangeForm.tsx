@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { withBase } from "@/lib/basePath";
 
 interface Props {
   adminId: string;
@@ -29,7 +30,7 @@ export function PasswordChangeForm({ adminId }: Props) {
     setSubmitting(true);
 
     try {
-      const res = await fetch(`/api/admins/${adminId}`, {
+      const res = await fetch(withBase(`/api/admins/${adminId}`), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),

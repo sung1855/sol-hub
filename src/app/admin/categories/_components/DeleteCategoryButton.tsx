@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { withBase } from "@/lib/basePath";
 import {
   Dialog,
   DialogContent,
@@ -34,7 +35,7 @@ export function DeleteCategoryButton({ slug, name, solutionCount }: Props) {
     setError(null);
 
     try {
-      const res = await fetch(`/api/categories/${slug}`, {
+      const res = await fetch(withBase(`/api/categories/${slug}`), {
         method: "DELETE",
       });
 

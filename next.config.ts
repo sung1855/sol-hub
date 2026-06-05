@@ -39,7 +39,17 @@ const productionOnlyHeaders = isProd
     ]
   : [];
 
+// 서브패스 배포 — NEXT_PUBLIC_BASE_PATH가 빈값/미설정이면 루트 배포(로컬 dev 호환).
+// 운영(.env.production.local)에서 "/sol-hub" 등으로 지정.
+const subpath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+
 const nextConfig: NextConfig = {
+  ...(subpath
+    ? {
+        basePath: subpath,
+        assetPrefix: subpath,
+      }
+    : {}),
   // dev 모드 좌측 하단 indicator(이슈/빌드 상태) 비활성.
   // 실제 console 에러는 브라우저 DevTools 콘솔에 그대로 출력됨.
   devIndicators: false,

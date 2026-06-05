@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { withBase } from "@/lib/basePath";
 import {
   Dialog,
   DialogContent,
@@ -32,7 +33,7 @@ export function DeleteSolutionButton({ slug, title, disabled = false }: Props) {
     setDeleting(true);
 
     try {
-      const res = await fetch(`/api/solutions/${slug}`, {
+      const res = await fetch(withBase(`/api/solutions/${slug}`), {
         method: "DELETE",
       });
 

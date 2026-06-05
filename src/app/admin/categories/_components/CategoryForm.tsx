@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { withBase } from "@/lib/basePath";
 
 interface Props {
   mode: "create" | "edit";
@@ -56,7 +57,7 @@ export function CategoryForm({ mode, initial }: Props) {
     const method = mode === "create" ? "POST" : "PATCH";
 
     try {
-      const res = await fetch(url, {
+      const res = await fetch(withBase(url), {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { withBase } from "@/lib/basePath";
 import {
   Dialog,
   DialogContent,
@@ -34,7 +35,7 @@ export function DeleteAdminButton({ id, email, isSelf, isLastSuperadmin = false 
     setDeleting(true);
 
     try {
-      const res = await fetch(`/api/admins/${id}`, {
+      const res = await fetch(withBase(`/api/admins/${id}`), {
         method: "DELETE",
       });
 

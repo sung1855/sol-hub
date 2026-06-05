@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { ThumbnailUploader } from "./ThumbnailUploader";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { withBase } from "@/lib/basePath";
 
 // ──────────────────────────────────────────
 // 타입 정의
@@ -165,7 +166,7 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
     }
 
     try {
-      const res = await fetch(submitUrl, {
+      const res = await fetch(withBase(submitUrl), {
         method: submitMethod,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

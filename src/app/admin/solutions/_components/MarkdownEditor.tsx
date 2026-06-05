@@ -6,6 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 // 어드민 라이브 미리보기는 동기 렌더가 필요 — MarkdownRenderer(async, shiki)는 SSR 전용이라
 // 클라이언트 컴포넌트에서 호출 시 throw. lite 버전은 sanitize 정책 동일, shiki만 미적용.
 import { MarkdownLivePreview } from "@/components/MarkdownLivePreview";
+import { withBase } from "@/lib/basePath";
 
 // 클라이언트 측 파일 크기 상한 (2 MiB) — 서버도 검증하지만 UX 선검증
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -78,7 +79,7 @@ export function MarkdownEditor({ value, onChange, id }: Props) {
       const fd = new FormData();
       fd.append("file", file);
 
-      const res = await fetch("/api/uploads", { method: "POST", body: fd });
+      const res = await fetch(withBase("/api/uploads"), { method: "POST", body: fd });
 
       if (res.ok) {
         const { data } = await res.json();

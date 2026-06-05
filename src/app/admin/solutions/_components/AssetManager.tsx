@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { withBase } from "@/lib/basePath";
 
 // ──────────────────────────────────────────
 // 타입 정의
@@ -55,7 +56,7 @@ export function AssetManager({ solutionSlug, initialAssets }: Props) {
       const fd = new FormData();
       fd.append("file", file);
 
-      const uploadRes = await fetch("/api/uploads", { method: "POST", body: fd });
+      const uploadRes = await fetch(withBase("/api/uploads"), { method: "POST", body: fd });
       if (!uploadRes.ok) {
         const json = await uploadRes.json().catch(() => ({}));
         setUploadError(json.error?.message ?? "업로드에 실패했습니다.");
@@ -68,7 +69,7 @@ export function AssetManager({ solutionSlug, initialAssets }: Props) {
       // 2단계: asset 레코드 생성
       const maxOrder = assets.reduce((max, a) => Math.max(max, a.sortOrder), -1);
       const assetRes = await fetch(
-        `/api/solutions/${solutionSlug}/assets`,
+        withBase(`/api/solutions/${solutionSlug}/assets`),
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -102,7 +103,7 @@ export function AssetManager({ solutionSlug, initialAssets }: Props) {
 
     try {
       const res = await fetch(
-        `/api/solutions/${solutionSlug}/assets/${asset.id}`,
+        withBase(`/api/solutions/${solutionSlug}/assets/${asset.id}`),
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -148,12 +149,12 @@ export function AssetManager({ solutionSlug, initialAssets }: Props) {
 
     try {
       await Promise.all([
-        fetch(`/api/solutions/${solutionSlug}/assets/${a.id}`, {
+        fetch(withBase(`/api/solutions/${solutionSlug}/assets/${a.id}`), {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ sortOrder: b.sortOrder }),
         }),
-        fetch(`/api/solutions/${solutionSlug}/assets/${b.id}`, {
+        fetch(withBase(`/api/solutions/${solutionSlug}/assets/${b.id}`), {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ sortOrder: a.sortOrder }),
@@ -172,7 +173,7 @@ export function AssetManager({ solutionSlug, initialAssets }: Props) {
   async function handleDelete(assetId: string) {
     try {
       const res = await fetch(
-        `/api/solutions/${solutionSlug}/assets/${assetId}`,
+        withBase(`/api/solutions/${solutionSlug}/assets/${assetId}`),
         { method: "DELETE" }
       );
 

@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { checkRateLimit, peekRateLimit } from "@/lib/rateLimit";
+import { withBase } from "@/lib/basePath";
 import { audit } from "@/lib/logger";
 import type { AdminRole } from "@/../next-auth";
 
@@ -277,7 +278,8 @@ export async function proxy(req: NextRequest) {
       secret: process.env.NEXTAUTH_SECRET,
     });
     if (!token || !isValidRole(token.role)) {
-      const loginUrl = new URL("/admin/login", req.url);
+      // basePath 인식: NextResponse.redirect는 자동 prefix 안 됨 → 수동 추가
+      const loginUrl = new URL(withBase("/admin/login"), req.url);
       loginUrl.searchParams.set("callbackUrl", req.nextUrl.pathname);
       return NextResponse.redirect(loginUrl, 302);
     }

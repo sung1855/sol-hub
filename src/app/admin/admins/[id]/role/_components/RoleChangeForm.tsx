@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { withBase } from "@/lib/basePath";
 import type { AdminRole } from "@/../next-auth";
 
 const ROLE_OPTIONS: { value: AdminRole; label: string }[] = [
@@ -39,7 +40,7 @@ export function RoleChangeForm({ id, currentRole, isLastSuperadmin }: Props) {
     setSubmitting(true);
 
     try {
-      const res = await fetch(`/api/admins/${id}/role`, {
+      const res = await fetch(withBase(`/api/admins/${id}/role`), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ role }),

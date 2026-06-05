@@ -4,6 +4,7 @@
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
+import { withBase } from "@/lib/basePath";
 
 interface Props {
   value: string | null;
@@ -36,7 +37,7 @@ export function ThumbnailUploader({ value, onChange }: Props) {
       const fd = new FormData();
       fd.append("file", file);
 
-      const res = await fetch("/api/uploads", { method: "POST", body: fd });
+      const res = await fetch(withBase("/api/uploads"), { method: "POST", body: fd });
       if (res.ok) {
         const { data } = await res.json();
         onChange(data.url);
