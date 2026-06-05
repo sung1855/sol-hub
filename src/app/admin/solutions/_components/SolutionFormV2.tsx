@@ -474,10 +474,10 @@ export function SolutionFormV2({
                       type="text"
                       value={link.label}
                       onChange={(e) => handleLinkChange(idx, "label", e.target.value)}
-                      placeholder="레이블 (예: 공식 사이트)"
+                      placeholder="링크 명 (예: 공식 사이트)"
                       maxLength={50}
                       className="w-full px-2 py-1.5 bg-card border border-slate-200 dark:border-slate-700 rounded text-sm outline-none focus:border-indigo-500"
-                      aria-label={`링크 ${idx + 1} 레이블`}
+                      aria-label={`링크 ${idx + 1} 링크 명`}
                     />
                     <input
                       type="url"

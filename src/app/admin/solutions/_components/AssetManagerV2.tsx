@@ -112,9 +112,10 @@ export function AssetManagerV2({ solutionSlug, initialAssets }: Props) {
     const a = assets[i];
     const b = assets[j];
     if (!a || !b) return;
+    // 화면 위치(array index)와 sortOrder 둘 다 교환 → 스크린샷·캡션·순서가 함께 이동
     const newAssets = [...assets];
-    newAssets[i] = { ...a, sortOrder: b.sortOrder };
-    newAssets[j] = { ...b, sortOrder: a.sortOrder };
+    newAssets[i] = { ...b, sortOrder: a.sortOrder };
+    newAssets[j] = { ...a, sortOrder: b.sortOrder };
     setAssets(newAssets);
     try {
       await Promise.all([
