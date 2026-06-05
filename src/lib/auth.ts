@@ -24,7 +24,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   // JWT 세션 전략 — DB 세션 테이블 불필요 (SECURITY_NOTES §1.1)
   session: { strategy: "jwt", maxAge: 60 * 60 * 12 }, // 12시간
   secret: process.env.NEXTAUTH_SECRET,
-  pages: { signIn: "/admin/login", error: "/admin/login" },
+  // pages 경로는 NextAuth가 NEXTAUTH_URL.origin + path 로 절대 URL을 만든다.
+  // origin에는 NEXTAUTH_URL의 path(basePath)가 빠지므로 여기서 수동 prefix.
+  pages: {
+    signIn: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/admin/login`,
+    error: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/admin/login`,
+  },
   providers: [
     Credentials({
       credentials: {
