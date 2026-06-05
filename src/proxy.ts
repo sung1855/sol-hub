@@ -273,9 +273,19 @@ export async function proxy(req: NextRequest) {
   //    (SECURITY_NOTES §2.2 — 403 대신 리다이렉트로 정보 노출 최소화)
   // ────────────────────────────────────────
   if (pathname.startsWith("/admin")) {
+    // NextAuth v5의 cookie 이름은 "__Secure-authjs.session-token"(prod) / "authjs.session-token"(dev).
+    // getToken default가 v4 이름(next-auth.session-token)을 우선 시도하므로 명시 필요.
+    // salt는 v5에서 cookie name과 동일 값을 기본 사용 → 함께 명시해 decrypt 일치 보장.
+    const isProd = process.env.NODE_ENV === "production";
+    const cookieName = isProd
+      ? "__Secure-authjs.session-token"
+      : "authjs.session-token";
     const token = await getToken({
       req,
       secret: process.env.NEXTAUTH_SECRET,
+      cookieName,
+      salt: cookieName,
+      secureCookie: isProd,
     });
     if (!token || !isValidRole(token.role)) {
       // basePath 인식: NextResponse.redirect는 자동 prefix 안 됨 → 수동 추가
