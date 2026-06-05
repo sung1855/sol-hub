@@ -74,7 +74,7 @@ export default async function EditSolutionPage({ params, searchParams }: Props) 
         </div>
       )}
 
-      {/* 솔루션 기본 정보 폼 */}
+      {/* 솔루션 기본 정보 폼 — AssetManager를 폼 액션(저장/취소) 위에 nested 배치 */}
       <SolutionForm
         mode="edit"
         initial={{
@@ -92,21 +92,19 @@ export default async function EditSolutionPage({ params, searchParams }: Props) 
         submitUrl={`/api/solutions/${slug}`}
         submitMethod="PATCH"
         categories={categories}
-      />
-
-      {/* 구분선 */}
-      <hr className="my-10 border-border" />
-
-      {/* 추가 스크린샷 관리 (D3) — edit 모드에서만 표시 */}
-      <AssetManager
-        solutionSlug={slug}
-        initialAssets={solution.assets.map((a) => ({
-          id: a.id,
-          url: a.url,
-          caption: a.caption,
-          sortOrder: a.sortOrder,
-        }))}
-      />
+      >
+        {/* 구분선 + 추가 스크린샷 관리 (D3) — edit 모드에서만 노출 */}
+        <hr className="my-6 border-border" />
+        <AssetManager
+          solutionSlug={slug}
+          initialAssets={solution.assets.map((a) => ({
+            id: a.id,
+            url: a.url,
+            caption: a.caption,
+            sortOrder: a.sortOrder,
+          }))}
+        />
+      </SolutionForm>
     </div>
   );
 }

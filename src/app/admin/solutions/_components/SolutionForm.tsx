@@ -55,6 +55,8 @@ interface Props {
   submitMethod: "POST" | "PATCH";
   /** 카테고리 목록 — 부모 서버 컴포넌트에서 prisma로 조회 후 전달 */
   categories?: CategoryOption[];
+  /** 폼 액션 직전에 렌더할 슬롯 — edit 모드의 AssetManager 등 */
+  children?: React.ReactNode;
 }
 
 // 서버로 전송하는 페이로드 타입 (null 필드 포함)
@@ -70,7 +72,7 @@ interface FormPayload {
   categoryId: string | null;
 }
 
-export function SolutionForm({ mode, initial, submitUrl, submitMethod, categories = [] }: Props) {
+export function SolutionForm({ mode, initial, submitUrl, submitMethod, categories = [], children }: Props) {
   const router = useRouter();
 
   // ──────────────────────────────────────────
@@ -448,6 +450,9 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
           {published ? "공개" : "비공개"}
         </Label>
       </div>
+
+      {/* 폼 액션 직전 슬롯 — edit 모드의 AssetManager 등 */}
+      {children}
 
       {/* 버튼 영역 */}
       <div className="flex gap-3 pt-2">
