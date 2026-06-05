@@ -181,24 +181,20 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
       )}
 
       {solutions.length === 0 ? (
-        // 빈 상태
-        <div className="flex flex-col items-center gap-4 py-24 text-center">
+        // 빈 상태 — 중앙 정렬 메시지 (검색/필터 적용 시에만 초기화 링크 노출)
+        <div className="flex flex-col items-center justify-center gap-4 py-24 text-center">
           <p className="text-muted-foreground">
             {q || tags.length > 0
               ? "검색 결과가 없습니다."
               : "등록된 솔루션이 없습니다."}
           </p>
-          {q || tags.length > 0 ? (
+          {(q || tags.length > 0) && (
             <Link
               href="/admin/solutions"
               className="text-sm text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 rounded"
             >
               필터 초기화
             </Link>
-          ) : (
-            <Button asChild>
-              <Link href="/admin/solutions/new">첫 솔루션 추가</Link>
-            </Button>
           )}
         </div>
       ) : (
