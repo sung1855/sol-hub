@@ -208,18 +208,6 @@ export function SolutionFormV2({
         </div>
       </div>
 
-      {/* 페이지 타이틀 */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-foreground">
-          {mode === "create" ? "솔루션 등록" : "솔루션 편집"}
-        </h1>
-        <p className="text-muted-foreground mt-2">
-          {mode === "create"
-            ? "새 솔루션의 정보를 입력하고 등록합니다."
-            : `${initial?.title ?? ""} 솔루션의 상세 정보를 관리하고 수정합니다.`}
-        </p>
-      </div>
-
       {/* 폼 전체 에러 — 폼 위에 표시 */}
       {formError && (
         <div
