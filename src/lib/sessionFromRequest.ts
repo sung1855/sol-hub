@@ -24,6 +24,16 @@ export async function getSessionFromRequest(
     salt: COOKIE_NAME,
     secureCookie: isProd,
   });
+  // [임시 디버그] 401 원인 추적용 — 정상 동작 확인 후 제거
+  if (!isProd || process.env.SOLHUB_AUTH_DEBUG === "1") {
+    const cookieNames = req.cookies.getAll().map((c) => c.name);
+    const hasSession = cookieNames.includes(COOKIE_NAME);
+    // eslint-disable-next-line no-console
+    console.log(
+      `[debug getSession] hasToken=${!!token} sub=${token?.sub ?? "-"} role=${token?.role ?? "-"} ` +
+        `cookieName=${COOKIE_NAME} cookieFound=${hasSession} allCookies=${cookieNames.join(",")}`,
+    );
+  }
   if (!token || !token.sub || !token.role) return null;
   const expiresMs = typeof token.exp === "number" ? token.exp * 1000 : Date.now();
   return {
