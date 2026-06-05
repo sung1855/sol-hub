@@ -22,12 +22,15 @@ export interface AssetItem {
 interface Props {
   solutionSlug: string;
   initialAssets: AssetItem[];
+  /** 내부 '추가 스크린샷' 제목 표시 여부. 호출자(카드 헤더 등)에서 이미
+   * 라벨을 표시하는 경우 false로 끄면 중복 회피. 기본 true. */
+  showHeading?: boolean;
 }
 
 // 클라이언트 측 파일 크기 상한 (2 MiB) — 서버도 검증하지만 UX 선검증
 const MAX_BYTES = 2 * 1024 * 1024;
 
-export function AssetManager({ solutionSlug, initialAssets }: Props) {
+export function AssetManager({ solutionSlug, initialAssets, showHeading = true }: Props) {
   const router = useRouter();
   const [assets, setAssets] = useState<AssetItem[]>(initialAssets);
   const [uploading, setUploading] = useState(false);
@@ -188,7 +191,9 @@ export function AssetManager({ solutionSlug, initialAssets }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold text-foreground">추가 스크린샷</h2>
+      {showHeading && (
+        <h2 className="text-lg font-semibold text-foreground">추가 스크린샷</h2>
+      )}
 
       {/* asset 목록 */}
       {assets.length === 0 ? (

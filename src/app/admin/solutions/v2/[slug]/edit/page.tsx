@@ -71,6 +71,7 @@ export default async function EditSolutionV2Page({ params, searchParams }: Props
             caption: a.caption,
             sortOrder: a.sortOrder,
           }))}
+          showHeading={false}
         />
       </SolutionFormV2>
     </div>
