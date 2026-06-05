@@ -14,17 +14,17 @@ import type { AdminRole } from "@/../next-auth";
 const ALERT_FAILURE_LIMIT = 5;
 const ALERT_FAILURE_WINDOW_MS = 60 * 1000; // 60초
 
-// NextAuth basePath — 서브패스 배포 시 Next.js basePath와 일치시켜야
-// /api/auth/* 라우트와 error/signin 페이지 redirect가 올바르게 만들어진다.
-// v5는 NEXTAUTH_URL의 path를 자동 추출하지 않으므로 명시 필요.
-const authBasePath = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/api/auth`;
-
+// NextAuth basePath — Next.js basePath가 path를 strip한 뒤 핸들러에 전달하므로
+// NextAuth는 strip 후 path 기준(/api/auth)으로 매칭해야 한다. (v5 beta.31 실측)
+// pages.error 명시 → NextAuth 내부 error redirect가 우리 로그인 페이지로 가서
+// Next.js가 basePath(/sol-hub)를 자동 prefix → 404 회피.
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  basePath: authBasePath,
+  basePath: "/api/auth",
+  trustHost: true, // production에서 X-Forwarded-Host 신뢰 (v5 권장)
   // JWT 세션 전략 — DB 세션 테이블 불필요 (SECURITY_NOTES §1.1)
   session: { strategy: "jwt", maxAge: 60 * 60 * 12 }, // 12시간
   secret: process.env.NEXTAUTH_SECRET,
-  pages: { signIn: "/admin/login" },
+  pages: { signIn: "/admin/login", error: "/admin/login" },
   providers: [
     Credentials({
       credentials: {
