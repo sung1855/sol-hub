@@ -221,10 +221,11 @@ export function MarkdownEditor({ value, onChange, id, minHeight = "300px" }: Pro
             id={id}
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            rows={10}
             maxLength={50000}
             placeholder="Markdown 형식으로 작성할 수 있습니다."
-            style={{ minHeight }}
+            // height·minHeight 둘 다 명시 → content가 길어도 초기 표시 높이를 고정.
+            // 빈 값(등록 화면)과 본문 있는 상태(편집 화면)의 초기 높이가 동일.
+            style={{ height: minHeight, minHeight }}
             className="font-mono resize-y max-h-[80vh] overflow-auto"
           />
         )}
