@@ -208,7 +208,7 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-6 max-w-2xl">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
       {/* 폼 전체 에러 */}
       {formError && (
         <div
