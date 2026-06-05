@@ -39,8 +39,14 @@ function formatDate(date: Date): string {
 }
 
 export default async function AdminSolutionsPage({ searchParams }: PageProps) {
-  // 세션 조회 — EDITOR 권한 분기에 사용
+  // 세션 조회 — EDITOR 권한·소유 필터링에 사용
   const session = await auth();
+
+  // EDITOR는 본인 등록 솔루션만 노출 (SUPERADMIN/ADMIN은 전체)
+  const ownerFilter: Prisma.SolutionWhereInput =
+    session?.user?.role === "EDITOR" && session.user.id
+      ? { createdById: session.user.id }
+      : {};
 
   // searchParams await (Next.js 16 async 패턴)
   const rawParams = await searchParams;
@@ -58,8 +64,9 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
     select: { slug: true, name: true },
   });
 
-  // 어드민: published 필터 없이 전체 조회
+  // 어드민: published 필터 없이 전체 조회 (단 EDITOR는 본인 등록분만)
   const where: Prisma.SolutionWhereInput = {
+    ...ownerFilter,
     AND: [
       // 검색어: title 또는 summary에 ILIKE 매칭
       ...(q
@@ -108,9 +115,10 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-  // TagFilter용: 모든 솔루션(published 필터 없음)의 태그 집계
+  // TagFilter용: 솔루션의 태그 집계 (EDITOR는 본인 등록분만 기준)
   // 사용 빈도 desc로 정렬 — TagFilter가 상위 N개만 노출
   const tagAgg = await prisma.solution.findMany({
+    where: ownerFilter,
     select: { tags: true },
   });
   const tagCounts = new Map<string, number>();
