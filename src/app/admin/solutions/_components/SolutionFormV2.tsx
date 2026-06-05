@@ -237,8 +237,8 @@ export function SolutionFormV2({
           </div>
         )}
 
-        {/* ===== 왼쪽 컬럼 (xl:col-span-8) ===== */}
-        <div className="xl:col-span-8 space-y-6">
+        {/* ===== 왼쪽 컬럼 (xl:col-span-6) — 오른쪽과 균등 너비 ===== */}
+        <div className="xl:col-span-6 space-y-6">
           {/* 기본 정보 카드 */}
           <section className={cardCls}>
             <div className={cardHeaderCls}>
@@ -249,7 +249,30 @@ export function SolutionFormV2({
             </div>
             <div className="p-6 space-y-5">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {/* 슬러그 — edit 모드만 */}
+                {/* 제목 */}
+                <div className="space-y-1.5">
+                  <label htmlFor="title" className={labelCls}>
+                    솔루션 제목 <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="title"
+                    type="text"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    maxLength={200}
+                    required
+                    placeholder="솔루션 제목"
+                    className={inputCls}
+                    aria-describedby={fieldErrors.title ? "title-error" : undefined}
+                  />
+                  {fieldErrors.title?.[0] && (
+                    <p id="title-error" className="text-sm text-red-700">
+                      {fieldErrors.title[0]}
+                    </p>
+                  )}
+                </div>
+
+                {/* 슬러그 — edit 모드만 수동 입력, create는 자동 생성 안내 */}
                 {mode === "edit" ? (
                   <div className="space-y-1.5">
                     <label htmlFor="slug" className={labelCls}>
@@ -281,29 +304,6 @@ export function SolutionFormV2({
                     </div>
                   </div>
                 )}
-
-                {/* 제목 */}
-                <div className="space-y-1.5">
-                  <label htmlFor="title" className={labelCls}>
-                    솔루션 제목 <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    id="title"
-                    type="text"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    maxLength={200}
-                    required
-                    placeholder="솔루션 제목"
-                    className={inputCls}
-                    aria-describedby={fieldErrors.title ? "title-error" : undefined}
-                  />
-                  {fieldErrors.title?.[0] && (
-                    <p id="title-error" className="text-sm text-red-700">
-                      {fieldErrors.title[0]}
-                    </p>
-                  )}
-                </div>
               </div>
 
               {/* 요약 */}
@@ -371,8 +371,8 @@ export function SolutionFormV2({
           )}
         </div>
 
-        {/* ===== 오른쪽 컬럼 (xl:col-span-4) ===== */}
-        <div className="xl:col-span-4 space-y-6">
+        {/* ===== 오른쪽 컬럼 (xl:col-span-6) — 왼쪽과 균등 너비 ===== */}
+        <div className="xl:col-span-6 space-y-6">
           {/* 설정 카드 */}
           <section className={cardCls}>
             <div className={cardHeaderCls}>
