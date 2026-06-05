@@ -18,6 +18,8 @@ const ALERT_FAILURE_WINDOW_MS = 60 * 1000; // 60초
 // NextAuth는 strip 후 path 기준(/api/auth)으로 매칭해야 한다. (v5 beta.31 실측)
 // pages.error 명시 → NextAuth 내부 error redirect가 우리 로그인 페이지로 가서
 // Next.js가 basePath(/sol-hub)를 자동 prefix → 404 회피.
+const isProd = process.env.NODE_ENV === "production";
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   basePath: "/api/auth",
   trustHost: true, // production에서 X-Forwarded-Host 신뢰 (v5 권장)
@@ -29,6 +31,32 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   pages: {
     signIn: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/admin/login`,
     error: `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/admin/login`,
+  },
+  // cookie 옵션 명시 — v5 beta.31에서 auth()가 자동으로 v5 이름을 못 잡는
+  // 케이스 회피 + middleware의 getToken과 일관성 유지.
+  cookies: {
+    sessionToken: {
+      name: isProd ? "__Secure-authjs.session-token" : "authjs.session-token",
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: isProd,
+      },
+    },
+    callbackUrl: {
+      name: isProd ? "__Secure-authjs.callback-url" : "authjs.callback-url",
+      options: { sameSite: "lax", path: "/", secure: isProd },
+    },
+    csrfToken: {
+      name: isProd ? "__Host-authjs.csrf-token" : "authjs.csrf-token",
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: isProd,
+      },
+    },
   },
   providers: [
     Credentials({
