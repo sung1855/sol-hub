@@ -161,7 +161,7 @@ export default async function SolutionDetailPage({ params }: PageProps) {
       {/* ── 본문 영역 — 각 섹션을 라벨 + 상단 구분선으로 분리 ── */}
 
       {/* 요약 */}
-      <section className="mt-10 pt-8 border-t border-slate-200 dark:border-slate-700">
+      <section className="mt-10 pt-8 border-t border-slate-300 dark:border-slate-600">
         <h2 className="text-sm font-semibold text-slate-500 dark:text-slate-400 mb-3">
           요약
         </h2>
@@ -172,7 +172,7 @@ export default async function SolutionDetailPage({ params }: PageProps) {
 
       {/* 추가 스크린샷 갤러리 (D3) — assets 있을 때만 섹션 노출 */}
       {assets.length > 0 && (
-        <section className="mt-10 pt-8 border-t border-slate-200 dark:border-slate-700">
+        <section className="mt-10 pt-8 border-t border-slate-300 dark:border-slate-600">
           <h2 className="text-sm font-semibold text-slate-500 dark:text-slate-400 mb-4">
             스크린샷
           </h2>
@@ -182,7 +182,7 @@ export default async function SolutionDetailPage({ params }: PageProps) {
 
       {/* 설명 본문 — ADR-0010: react-markdown + rehype-sanitize 기반 Markdown 렌더 */}
       {description && (
-        <section className="mt-10 pt-8 border-t border-slate-200 dark:border-slate-700">
+        <section className="mt-10 pt-8 border-t border-slate-300 dark:border-slate-600">
           <h2 className="text-sm font-semibold text-slate-500 dark:text-slate-400 mb-4">
             상세 설명
           </h2>
