@@ -273,11 +273,8 @@ export function SolutionFormV2({
                       onChange={(e) => setSlug(e.target.value)}
                       placeholder="my-project-slug"
                       className={inputCls}
-                      aria-describedby={fieldErrors.slug ? "slug-error" : "slug-hint"}
+                      aria-describedby={fieldErrors.slug ? "slug-error" : undefined}
                     />
-                    <p id="slug-hint" className="text-xs text-muted-foreground">
-                      이전 URL은 새 슬러그로 자동 리다이렉트됩니다.
-                    </p>
                     {fieldErrors.slug?.[0] && (
                       <p id="slug-error" className="text-sm text-red-700">
                         {fieldErrors.slug[0]}
