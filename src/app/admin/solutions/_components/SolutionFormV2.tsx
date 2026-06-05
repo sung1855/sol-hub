@@ -332,7 +332,7 @@ export function SolutionFormV2({
                   value={description}
                   onChange={setDescription}
                   errorMessages={fieldErrors.description}
-                  minHeight="300px"
+                  minHeight="500px"
                 />
                 {fieldErrors.description?.[0] && (
                   <p id="description-error" className="text-sm text-red-700">

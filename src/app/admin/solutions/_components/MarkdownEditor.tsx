@@ -235,7 +235,9 @@ export function MarkdownEditor({ value, onChange, id, minHeight = "300px" }: Pro
           // 미리보기 패널 — 다크 변형
           <div
             data-testid="markdown-preview-panel"
-            style={{ minHeight }}
+            // height·minHeight 둘 다 고정 → 편집 textarea와 동일 초기 높이.
+            // 본문이 길면 overflow-auto로 스크롤.
+            style={{ height: minHeight, minHeight }}
             className="p-4 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 max-h-[80vh] overflow-auto"
           >
             {value.trim() ? (
