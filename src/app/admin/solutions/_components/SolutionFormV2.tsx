@@ -16,7 +16,7 @@ import {
   ChevronDown,
   ChevronRight,
 } from "lucide-react";
-import { ThumbnailUploader } from "./ThumbnailUploader";
+import { ThumbnailUploaderV2 } from "./ThumbnailUploaderV2";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { withBase } from "@/lib/basePath";
 
@@ -461,7 +461,7 @@ export function SolutionFormV2({
               {/* 썸네일 이미지 */}
               <div className="space-y-2">
                 <label className={labelCls}>썸네일 이미지</label>
-                <ThumbnailUploader value={thumbnailUrl} onChange={setThumbnailUrl} />
+                <ThumbnailUploaderV2 value={thumbnailUrl} onChange={setThumbnailUrl} />
                 {fieldErrors.thumbnailUrl?.[0] && (
                   <p className="text-sm text-red-700">{fieldErrors.thumbnailUrl[0]}</p>
                 )}
