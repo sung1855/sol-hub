@@ -222,7 +222,7 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
       {/* 슬러그 — edit 모드에서만 수동 변경 가능 (create 모드는 서버가 제목에서 자동 생성) */}
       {mode === "edit" && (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="slug">슬러그</Label>
+          <Label htmlFor="slug" className="text-lg font-semibold text-foreground">슬러그</Label>
           <Input
             id="slug"
             name="slug"
@@ -244,7 +244,7 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
 
       {/* 제목 */}
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="title">제목</Label>
+        <Label htmlFor="title" className="text-lg font-semibold text-foreground">제목</Label>
         <Input
           id="title"
           name="title"
@@ -265,7 +265,7 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
       {/* 요약 — 글자 수 카운터 */}
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
-          <Label htmlFor="summary">요약</Label>
+          <Label htmlFor="summary" className="text-lg font-semibold text-foreground">요약</Label>
           <span
             className={`text-xs ${summary.length > 160 ? "text-red-700" : "text-muted-foreground"}`}
             aria-live="polite"
@@ -292,7 +292,9 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
 
       {/* 상세 설명 — Markdown 편집기 (편집/미리보기 탭 + 이미지 삽입 도우미) */}
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="description">상세 설명 (선택)</Label>
+        <Label htmlFor="description" className="text-lg font-semibold text-foreground">
+          상세 설명 <span className="text-xs font-normal text-muted-foreground">(선택)</span>
+        </Label>
         <MarkdownEditor
           id="description"
           value={description}
@@ -308,7 +310,7 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
 
       {/* 썸네일 업로드 위젯 */}
       <div className="flex flex-col gap-1.5">
-        <Label>썸네일 이미지</Label>
+        <Label className="text-lg font-semibold text-foreground">썸네일 이미지</Label>
         <ThumbnailUploader value={thumbnailUrl} onChange={setThumbnailUrl} />
         {fieldErrors.thumbnailUrl?.[0] && (
           <p className="text-sm text-red-700">{fieldErrors.thumbnailUrl[0]}</p>
@@ -317,7 +319,9 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
 
       {/* 링크 연결 — 0~3개 (없어도 등록 가능) */}
       <div className="flex flex-col gap-3">
-        <Label>링크 연결 <span className="text-xs text-muted-foreground">(선택, 최대 3개)</span></Label>
+        <Label className="text-lg font-semibold text-foreground">
+          링크 연결 <span className="text-xs font-normal text-muted-foreground">(선택, 최대 3개)</span>
+        </Label>
 
         {links.map((link, idx) => (
           <div key={idx} className="flex flex-col gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 p-3">
@@ -390,7 +394,7 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
       {/* 카테고리 셀렉트 */}
       {categories.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="categoryId">카테고리</Label>
+          <Label htmlFor="categoryId" className="text-lg font-semibold text-foreground">카테고리</Label>
           <Select
             value={categoryId}
             onValueChange={(v) => setCategoryId(v)}
@@ -417,7 +421,9 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
 
       {/* 태그 */}
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="tags">태그 (콤마 구분)</Label>
+        <Label htmlFor="tags" className="text-lg font-semibold text-foreground">
+          태그 <span className="text-xs font-normal text-muted-foreground">(콤마 구분)</span>
+        </Label>
         <Input
           id="tags"
           name="tags"
