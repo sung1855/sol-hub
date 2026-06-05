@@ -3,7 +3,7 @@
 // - 마지막 SUPERADMIN을 ADMIN/EDITOR로 강등 차단
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { auth } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/sessionFromRequest";
 import { adminUpdateRoleSchema } from "@/lib/validators/admin";
 import { audit, logger } from "@/lib/logger";
 import { hasRole } from "@/lib/authGuard";
@@ -16,7 +16,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   // 세션 이중 가드
-  const session = await auth();
+  const session = await getSessionFromRequest(req);
   if (!hasRole(session, "SUPERADMIN", "ADMIN", "EDITOR")) {
     return NextResponse.json(
       { error: { code: "unauthorized", message: "인증이 필요합니다." } },

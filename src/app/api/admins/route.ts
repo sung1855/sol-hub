@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
-import { auth } from "@/lib/auth";
+import { getSessionFromRequest } from "@/lib/sessionFromRequest";
 import { adminCreateSchema } from "@/lib/validators/admin";
 import { audit, logger } from "@/lib/logger";
 import { hasRole } from "@/lib/authGuard";
@@ -12,9 +12,9 @@ import { hasRole } from "@/lib/authGuard";
 // ──────────────────────────────────────────
 // GET /api/admins — 관리자 목록
 // ──────────────────────────────────────────
-export async function GET() {
+export async function GET(req: NextRequest) {
   // 세션 이중 가드 — 미들웨어 통과 후에도 재확인 (defense-in-depth)
-  const session = await auth();
+  const session = await getSessionFromRequest(req);
   // SUPERADMIN 전용 — 다른 관리자 이메일·역할 목록은 관리 권한자만 열람.
   if (!hasRole(session, "SUPERADMIN")) {
     return NextResponse.json(
@@ -45,7 +45,7 @@ export async function GET() {
 // ──────────────────────────────────────────
 export async function POST(req: NextRequest) {
   // 세션 이중 가드
-  const session = await auth();
+  const session = await getSessionFromRequest(req);
   if (!hasRole(session, "SUPERADMIN", "ADMIN", "EDITOR")) {
     return NextResponse.json(
       { error: { code: "unauthorized", message: "인증이 필요합니다." } },
