@@ -10,10 +10,14 @@ import { withBase } from "@/lib/basePath";
 
 interface Props {
   adminId: string;
+  /** 본인 비번 변경 여부 — 성공·취소 시 redirect 분기에 사용 */
+  isSelf?: boolean;
 }
 
-export function PasswordChangeForm({ adminId }: Props) {
+export function PasswordChangeForm({ adminId, isSelf = false }: Props) {
   const router = useRouter();
+  // 본인: 대시보드 / 타인(SUPERADMIN 경유): 관리자 목록
+  const returnPath = isSelf ? "/admin" : "/admin/admins";
 
   // 비밀번호 상태
   const [password, setPassword] = useState("");
@@ -37,7 +41,7 @@ export function PasswordChangeForm({ adminId }: Props) {
       });
 
       if (res.ok) {
-        router.push("/admin/admins");
+        router.push(returnPath);
         router.refresh();
         return;
       }
@@ -106,7 +110,7 @@ export function PasswordChangeForm({ adminId }: Props) {
         <Button
           type="button"
           variant="outline"
-          onClick={() => router.push("/admin/admins")}
+          onClick={() => router.push(returnPath)}
           disabled={submitting}
         >
           취소

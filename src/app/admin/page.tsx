@@ -87,7 +87,7 @@ export default async function AdminPage() {
           <CardTitle className="text-base">로그인 정보</CardTitle>
           <CardDescription>현재 세션의 관리자 계정입니다.</CardDescription>
         </CardHeader>
-        <CardContent className="flex items-center justify-between">
+        <CardContent className="flex items-center justify-between gap-4">
           <div>
             <p className="text-sm font-medium text-foreground">
               {session.user.email}
@@ -96,7 +96,14 @@ export default async function AdminPage() {
               역할: {session.user.role}
             </p>
           </div>
-          <SignOutButton />
+          <div className="flex items-center gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/admin/admins/${session.user.id}/password`}>
+                비밀번호 변경
+              </Link>
+            </Button>
+            <SignOutButton />
+          </div>
         </CardContent>
       </Card>
     </div>

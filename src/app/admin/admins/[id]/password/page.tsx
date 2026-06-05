@@ -33,13 +33,13 @@ export default async function PasswordChangePage({ params }: PageProps) {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
-      {/* 상단 네비게이션 */}
+      {/* 상단 네비게이션 — 본인이면 대시보드, 타인이면 관리자 목록 */}
       <div className="mb-6">
         <Link
-          href="/admin/admins"
+          href={isSelf ? "/admin" : "/admin/admins"}
           className="text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
-          ← 관리자 목록
+          {isSelf ? "← 대시보드" : "← 관리자 목록"}
         </Link>
       </div>
 
@@ -47,7 +47,7 @@ export default async function PasswordChangePage({ params }: PageProps) {
         비밀번호 변경: {admin.email}
       </h1>
 
-      <PasswordChangeForm adminId={admin.id} />
+      <PasswordChangeForm adminId={admin.id} isSelf={isSelf} />
     </div>
   );
 }
