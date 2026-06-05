@@ -45,6 +45,11 @@ export default async function AdminUsersPage() {
   const currentRole = session.user.role as AdminRole;
   const isSuperAdmin = currentRole === "SUPERADMIN";
 
+  // SUPERADMIN 외에는 대시보드로 redirect — 메뉴/페이지/API 일관 가드
+  if (!isSuperAdmin) {
+    redirect("/admin");
+  }
+
   // passwordHash는 절대 select 안 함 (SECURITY_NOTES §7.2)
   const admins = await prisma.adminUser.findMany({
     select: { id: true, email: true, role: true, createdAt: true },

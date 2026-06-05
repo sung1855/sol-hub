@@ -15,8 +15,8 @@ import { hasRole } from "@/lib/authGuard";
 export async function GET() {
   // 세션 이중 가드 — 미들웨어 통과 후에도 재확인 (defense-in-depth)
   const session = await auth();
-  // 모든 role(SUPERADMIN/ADMIN/EDITOR)이 목록 조회 가능
-  if (!hasRole(session, "SUPERADMIN", "ADMIN", "EDITOR")) {
+  // SUPERADMIN 전용 — 다른 관리자 이메일·역할 목록은 관리 권한자만 열람.
+  if (!hasRole(session, "SUPERADMIN")) {
     return NextResponse.json(
       { error: { code: "unauthorized", message: "인증이 필요합니다." } },
       { status: 401 }

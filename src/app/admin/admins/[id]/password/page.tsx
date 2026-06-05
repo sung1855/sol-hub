@@ -1,7 +1,8 @@
 // src/app/admin/admins/[id]/password/page.tsx
 // 관리자 비밀번호 변경 페이지 — 서버 컴포넌트
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { PasswordChangeForm } from "../../_components/PasswordChangeForm";
 
@@ -12,6 +13,13 @@ interface PageProps {
 
 export default async function PasswordChangePage({ params }: PageProps) {
   const { id } = await params;
+
+  // 본인 또는 SUPERADMIN만 접근 — API와 일관 가드
+  const session = await auth();
+  if (!session?.user) redirect("/admin/login");
+  const isSelf = session.user.id === id;
+  const isSuperAdmin = session.user.role === "SUPERADMIN";
+  if (!isSelf && !isSuperAdmin) redirect("/admin");
 
   // 대상 관리자 존재 확인 — passwordHash select 안 함
   const admin = await prisma.adminUser.findUnique({
