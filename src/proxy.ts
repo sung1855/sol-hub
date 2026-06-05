@@ -10,6 +10,24 @@ import { withBase } from "@/lib/basePath";
 import { audit } from "@/lib/logger";
 import type { AdminRole } from "@/../next-auth";
 
+// NextAuth v5 cookie 이름 (env별 분기) — getToken default가 v4 이름을 우선 시도하므로
+// 미들웨어의 모든 토큰 검증 분기에서 cookieName/salt/secureCookie를 명시한다.
+const AUTH_COOKIE_NAME =
+  process.env.NODE_ENV === "production"
+    ? "__Secure-authjs.session-token"
+    : "authjs.session-token";
+
+/** 미들웨어 전용 토큰 추출 — v5 cookie 이름/salt/secureCookie 일관 적용 */
+function tokenFromRequest(req: NextRequest) {
+  return getToken({
+    req,
+    secret: process.env.NEXTAUTH_SECRET,
+    cookieName: AUTH_COOKIE_NAME,
+    salt: AUTH_COOKIE_NAME,
+    secureCookie: process.env.NODE_ENV === "production",
+  });
+}
+
 // 유효한 AdminRole 셋 — token.role이 이 중 하나면 인증된 admin으로 판단
 const VALID_ROLES: AdminRole[] = ["SUPERADMIN", "ADMIN", "EDITOR"];
 
@@ -175,10 +193,7 @@ export async function proxy(req: NextRequest) {
     pathname.startsWith("/api/solutions") &&
     ["POST", "PATCH", "DELETE"].includes(req.method)
   ) {
-    const token = await getToken({
-      req,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
+    const token = await tokenFromRequest(req);
     if (!token || !isValidRole(token.role)) {
       return unauthorized();
     }
@@ -198,10 +213,7 @@ export async function proxy(req: NextRequest) {
   //    세부 권한 분기(SUPERADMIN 전용 등)는 Route Handler에서 처리
   // ────────────────────────────────────────
   if (pathname.startsWith("/api/admins")) {
-    const token = await getToken({
-      req,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
+    const token = await tokenFromRequest(req);
     if (!token || !isValidRole(token.role)) {
       return unauthorized();
     }
@@ -229,10 +241,7 @@ export async function proxy(req: NextRequest) {
     pathname.startsWith("/api/categories") &&
     ["POST", "PATCH", "DELETE"].includes(req.method)
   ) {
-    const token = await getToken({
-      req,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
+    const token = await tokenFromRequest(req);
     if (!token || !isValidRole(token.role)) {
       return unauthorized();
     }
@@ -250,10 +259,7 @@ export async function proxy(req: NextRequest) {
   // 6. /api/uploads/* — JWT 검증 + rate limit
   // ────────────────────────────────────────
   if (pathname.startsWith("/api/uploads")) {
-    const token = await getToken({
-      req,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
+    const token = await tokenFromRequest(req);
     if (!token || !isValidRole(token.role)) {
       return unauthorized();
     }
@@ -273,20 +279,7 @@ export async function proxy(req: NextRequest) {
   //    (SECURITY_NOTES §2.2 — 403 대신 리다이렉트로 정보 노출 최소화)
   // ────────────────────────────────────────
   if (pathname.startsWith("/admin")) {
-    // NextAuth v5의 cookie 이름은 "__Secure-authjs.session-token"(prod) / "authjs.session-token"(dev).
-    // getToken default가 v4 이름(next-auth.session-token)을 우선 시도하므로 명시 필요.
-    // salt는 v5에서 cookie name과 동일 값을 기본 사용 → 함께 명시해 decrypt 일치 보장.
-    const isProd = process.env.NODE_ENV === "production";
-    const cookieName = isProd
-      ? "__Secure-authjs.session-token"
-      : "authjs.session-token";
-    const token = await getToken({
-      req,
-      secret: process.env.NEXTAUTH_SECRET,
-      cookieName,
-      salt: cookieName,
-      secureCookie: isProd,
-    });
+    const token = await tokenFromRequest(req);
     if (!token || !isValidRole(token.role)) {
       // basePath 인식: NextResponse.redirect는 자동 prefix 안 됨 → 수동 추가
       const loginUrl = new URL(withBase("/admin/login"), req.url);
