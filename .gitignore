@@ -44,3 +44,8 @@ logs/*.jsonl
 
 # 운영 배포 dump 산출물 (비번 해시·자산 포함, 절대 커밋 금지)
 release/
+
+# 로컬 전용 — 백업/툴 설정/직원 개인정보(커밋 금지)
+.claude.zip
+.codex/
+prisma/data/
