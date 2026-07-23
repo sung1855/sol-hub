@@ -5,7 +5,9 @@ import { getImageStorage } from "@/lib/storage";
 import { audit, logger } from "@/lib/logger";
 
 // /uploads/<uuid>.<ext> 패턴만 허용 — 외부 URL, 잘못된 경로 차단
-const UPLOAD_PATH_REGEX = /^\/uploads\/([a-f0-9-]{36})\.(png|jpg|jpeg|webp)$/i;
+// 이미지 + 영상 + 첨부파일(pdf/zip/docx/xlsx/pptx) 확장자 허용 (ADR-0021)
+const UPLOAD_PATH_REGEX =
+  /^\/uploads\/([a-f0-9-]{36})\.(png|jpg|jpeg|webp|mp4|webm|pdf|zip|docx|xlsx|pptx)$/i;
 
 /**
  * 업로드된 이미지를 URL로부터 안전하게 삭제한다.

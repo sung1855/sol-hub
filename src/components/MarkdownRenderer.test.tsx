@@ -14,17 +14,11 @@ import remarkRehype from "remark-rehype";
 import rehypeStringify from "rehype-stringify";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { Options as SanitizeSchema } from "rehype-sanitize";
-import rehypePrettyCode from "rehype-pretty-code";
-import type { Options as PrettyCodeOptions } from "rehype-pretty-code";
 
 // ─── 테스트용 파이프라인 설정 ────────────────────────────────────────────────
-// MarkdownRenderer.tsx와 동일한 sanitize 스키마 + prettyCode 옵션을 공유
-
-const prettyCodeOptions: PrettyCodeOptions = {
-  theme: { light: "github-light", dark: "github-dark" },
-  keepBackground: true,
-  defaultLang: "plaintext",
-};
+// MarkdownRenderer.tsx와 동일한 sanitize 스키마를 공유.
+// ADR-0019: 코드 강조는 파이프라인이 아닌 React 컴포넌트(CodeBlock)에서 수행하므로
+//   여기서는 sanitize/구조/보안만 검증한다(강조 색상은 CodeBlock.test.tsx).
 
 const sanitizeSchema: SanitizeSchema = {
   ...defaultSchema,
@@ -32,38 +26,16 @@ const sanitizeSchema: SanitizeSchema = {
     ...defaultSchema.attributes,
     a: [...(defaultSchema.attributes?.a ?? []), ["target"], ["rel"]],
     img: [...(defaultSchema.attributes?.img ?? [])],
-    span: [...(defaultSchema.attributes?.span ?? []), ["style"], ["className"]],
-    code: [
-      ...(defaultSchema.attributes?.code ?? []),
-      ["style"],
-      ["className"],
-      ["data-language"],
-      ["data-theme"],
-    ],
-    pre: [
-      ...(defaultSchema.attributes?.pre ?? []),
-      ["style"],
-      ["className"],
-      ["data-language"],
-      ["data-theme"],
-    ],
-    figure: [
-      ...(defaultSchema.attributes?.figure ?? []),
-      ["data-rehype-pretty-code-figure"],
-      ["className"],
-    ],
+    code: [...(defaultSchema.attributes?.code ?? []), ["className"]],
   },
-  tagNames: [
-    ...(defaultSchema.tagNames ?? []).filter(
-      (t) => !["script", "iframe", "object", "embed", "style"].includes(t)
-    ),
-    ...(!( defaultSchema.tagNames ?? []).includes("figure") ? ["figure"] : []),
-  ],
+  tagNames: (defaultSchema.tagNames ?? []).filter(
+    (t) => !["script", "iframe", "object", "embed", "style"].includes(t)
+  ),
 };
 
 /**
  * Markdown 소스를 unified 파이프라인으로 처리하여 HTML 문자열 반환.
- * rehypePrettyCode(shiki) → rehypeSanitize 순서 유지 — MarkdownRenderer와 동일.
+ * ADR-0019: 코드 강조는 React 컴포넌트(CodeBlock)에서 수행하므로 파이프라인엔 강조 플러그인 없음.
  * 반환된 HTML은 jsdom DOMParser로 파싱하여 assertion에 사용한다.
  */
 async function processMarkdownToHtml(source: string): Promise<Document> {
@@ -71,7 +43,6 @@ async function processMarkdownToHtml(source: string): Promise<Document> {
     .use(remarkParse)
     .use(remarkGfm)
     .use(remarkRehype, { allowDangerousHtml: false })
-    .use(rehypePrettyCode, prettyCodeOptions)
     .use(rehypeSanitize, sanitizeSchema)
     .use(rehypeStringify)
     .process(source);
@@ -151,38 +122,18 @@ describe("MarkdownRenderer — 허용 요소 렌더", () => {
   });
 });
 
-// ─── shiki 신택스 하이라이팅 케이스 (M2-6) ────────────────────────────────────
+// ─── 코드 블록 언어 클래스 보존 케이스 (ADR-0019) ─────────────────────────────
 
-describe("MarkdownRenderer — shiki 신택스 하이라이팅 (M2-6)", () => {
-  it("케이스 S1: ts 언어 코드블록 → <code data-language='ts'> 속성 존재", async () => {
-    // rehype-pretty-code가 data-language 속성을 code 태그에 주입해야 한다
-    const source = "```ts\nconst x = 1;\n```";
-    const doc = await processMarkdownToHtml(source);
-    const code = doc.querySelector("code[data-language='ts']");
+describe("MarkdownRenderer — 코드 블록 파이프라인 (ADR-0019)", () => {
+  it("케이스 S1: 언어 코드블록 → <code class='language-ts'> 보존 (CodeBlock이 강조에 사용)", async () => {
+    // sanitize 후에도 language-* 클래스가 보존되어야 React 오버라이드가 언어를 인식한다
+    const doc = await processMarkdownToHtml("```ts\nconst x = 1;\n```");
+    const code = doc.querySelector("code.language-ts");
     expect(code).not.toBeNull();
   });
 
-  it("케이스 S2: ts 코드블록 → <span style=...> 색상 span 존재 (shiki 출력)", async () => {
-    // shiki가 색상을 주입하면 span[style] 이 존재해야 한다
-    const source = "```ts\nconst x = 1;\n```";
-    const doc = await processMarkdownToHtml(source);
-    // shiki dual theme: --shiki-light 등 color 속성을 포함하는 span
-    const coloredSpan = doc.querySelector("code span[style]");
-    expect(coloredSpan).not.toBeNull();
-  });
-
-  it("케이스 S3: bash 언어 코드블록 → <code data-language='bash'> 속성 존재", async () => {
-    // bash 언어 힌트가 data-language 에 정확히 반영되어야 한다
-    const source = "```bash\npnpm install\n```";
-    const doc = await processMarkdownToHtml(source);
-    const code = doc.querySelector("code[data-language='bash']");
-    expect(code).not.toBeNull();
-  });
-
-  it("케이스 S4: 미지원 언어 코드블록 → plaintext 폴백, <pre><code> 구조 유지", async () => {
-    // 미지원 언어도 코드 블록 구조(pre > code)는 유지되어야 한다
-    const source = "```unknownlang\nhello world\n```";
-    const doc = await processMarkdownToHtml(source);
+  it("케이스 S2: 미지원 언어 코드블록도 <pre><code> 구조 유지", async () => {
+    const doc = await processMarkdownToHtml("```unknownlang\nhello world\n```");
     const pre = doc.querySelector("pre");
     expect(pre).not.toBeNull();
     expect(pre?.querySelector("code")).not.toBeNull();

@@ -72,7 +72,7 @@ export function RoleChangeForm({ id, currentRole, isLastSuperadmin }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-6 max-w-md">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
       {/* 마지막 SUPERADMIN 경고 */}
       {isLastSuperadmin && (
         <div

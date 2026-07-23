@@ -182,6 +182,8 @@ export async function POST(req: NextRequest) {
         ...solutionData,
         slug: resolvedSlug,
         createdById: session.user.id,
+        // 최초 등록자를 팀원으로 자동 등록 (등록자 본인도 팀 목록에 노출)
+        team: { create: { adminUserId: session.user.id } },
         ...(links.length > 0
           ? {
               links: {

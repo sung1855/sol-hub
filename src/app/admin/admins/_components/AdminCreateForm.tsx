@@ -28,6 +28,7 @@ export function AdminCreateForm() {
 
   // 폼 상태
   const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<AdminRole>("ADMIN");
 
@@ -46,7 +47,7 @@ export function AdminCreateForm() {
       const res = await fetch(withBase("/api/admins"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password, role }),
+        body: JSON.stringify({ email, name, password, role }),
       });
 
       if (res.ok || res.status === 201) {
@@ -107,6 +108,30 @@ export function AdminCreateForm() {
         {fieldErrors.email?.[0] && (
           <p id="admin-email-error" className="text-sm text-red-700">
             {fieldErrors.email[0]}
+          </p>
+        )}
+      </div>
+
+      {/* 이름 (표시용, 선택) */}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="admin-name">이름</Label>
+        <Input
+          id="admin-name"
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoComplete="name"
+          placeholder="홍길동 (선택)"
+          aria-describedby={
+            fieldErrors.name ? "admin-name-error" : "admin-name-hint"
+          }
+        />
+        <p id="admin-name-hint" className="text-xs text-muted-foreground">
+          댓글 작성자 등에 표시됩니다. 비워두면 이메일이 표시됩니다.
+        </p>
+        {fieldErrors.name?.[0] && (
+          <p id="admin-name-error" className="text-sm text-red-700">
+            {fieldErrors.name[0]}
           </p>
         )}
       </div>

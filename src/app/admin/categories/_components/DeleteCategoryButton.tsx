@@ -73,8 +73,8 @@ export function DeleteCategoryButton({ slug, name, solutionCount }: Props) {
             <strong>&ldquo;{name}&rdquo;</strong> 카테고리를 삭제하시겠습니까?
             {solutionCount > 0 && (
               <span className="block mt-2 text-amber-700 dark:text-amber-400">
-                이 카테고리에 솔루션 {solutionCount}건이 있습니다.
-                삭제하면 해당 솔루션들은 미분류로 처리됩니다.
+                이 카테고리에 프로젝트 {solutionCount}건이 있습니다.
+                삭제하면 해당 프로젝트들은 미분류로 처리됩니다.
               </span>
             )}
           </DialogDescription>

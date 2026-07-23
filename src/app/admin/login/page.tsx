@@ -4,14 +4,8 @@
 // RootLayout 그대로 사용 (헤더/푸터 유지)
 import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { signIn } from "next-auth/react";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/ui/card";
+import { signIn, getSession } from "next-auth/react";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
 // useSearchParams는 Suspense 경계 안에서만 허용됨
@@ -49,8 +43,13 @@ function LoginForm() {
         // NextAuth가 반환하는 에러는 일반화된 메시지만 표시 (내부 에러 노출 금지)
         setError("이메일 또는 비밀번호가 올바르지 않습니다.");
       } else {
-        // 로그인 성공 — callbackUrl 또는 관리자 대시보드로 이동
-        router.push(callbackUrl);
+        // 로그인 성공 — 초기 비밀번호 사용 계정은 비밀번호 변경 화면으로 강제 이동
+        const session = await getSession();
+        if (session?.user?.mustChangePassword && session.user.id) {
+          router.push(`/admin/admins/${session.user.id}/password?mustChange=1`);
+        } else {
+          router.push(callbackUrl);
+        }
         router.refresh();
       }
     } catch {
@@ -63,12 +62,6 @@ function LoginForm() {
   return (
     <div className="max-w-sm mx-auto py-16 px-4">
       <Card>
-        <CardHeader>
-          <CardTitle className="text-xl">관리자 로그인</CardTitle>
-          <CardDescription>
-            sol-hub 관리자 계정으로 로그인하세요.
-          </CardDescription>
-        </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">

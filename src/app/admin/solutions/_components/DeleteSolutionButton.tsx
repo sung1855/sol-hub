@@ -41,7 +41,7 @@ export function DeleteSolutionButton({ slug, title, disabled = false }: Props) {
         setOpen(false);
         router.refresh();
       } else if (res.status === 404) {
-        setError("이미 삭제되었거나 존재하지 않는 솔루션입니다.");
+        setError("이미 삭제되었거나 존재하지 않는 프로젝트입니다.");
       } else {
         setError("삭제에 실패했습니다. 잠시 후 다시 시도하세요.");
       }
@@ -76,7 +76,7 @@ export function DeleteSolutionButton({ slug, title, disabled = false }: Props) {
 
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>솔루션 삭제</DialogTitle>
+          <DialogTitle>프로젝트 삭제</DialogTitle>
           <DialogDescription>
             정말 &quot;{title}&quot;을(를) 삭제하시겠습니까?{" "}
             <strong>이 작업은 되돌릴 수 없습니다.</strong>

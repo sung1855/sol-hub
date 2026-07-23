@@ -14,10 +14,13 @@ declare module "next-auth" {
       role: AdminRole;
       name?: string | null;
       image?: string | null;
+      // 초기 비밀번호(solideo1!)로 로그인 시 변경 강제 플래그
+      mustChangePassword?: boolean;
     };
   }
   interface User {
     role: AdminRole;
+    mustChangePassword?: boolean;
   }
 }
 
@@ -25,5 +28,6 @@ declare module "next-auth/jwt" {
   interface JWT {
     role?: AdminRole;
     sub?: string;
+    mustChangePassword?: boolean;
   }
 }

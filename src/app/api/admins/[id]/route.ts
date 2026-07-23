@@ -1,17 +1,18 @@
 // src/app/api/admins/[id]/route.ts
-// PATCH  /api/admins/[id] — 비밀번호 변경 (본인 또는 SUPERADMIN)
+// PATCH  /api/admins/[id] — 이름/비밀번호 변경 (본인 또는 SUPERADMIN)
 // DELETE /api/admins/[id] — 관리자 삭제 (SUPERADMIN 전용, 자기 자신 차단, 마지막 SUPERADMIN 차단)
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/sessionFromRequest";
-import { adminPasswordChangeSchema } from "@/lib/validators/admin";
+import { adminUpdateSchema } from "@/lib/validators/admin";
 import { audit, logger } from "@/lib/logger";
 import { hasRole } from "@/lib/authGuard";
 
 // ──────────────────────────────────────────
-// PATCH /api/admins/[id] — 비밀번호 변경
-// 허용: 본인(자기 자신 비밀번호) 또는 SUPERADMIN(타인 비밀번호)
+// PATCH /api/admins/[id] — 이름/비밀번호 변경
+// 허용: 본인(자기 자신) 또는 SUPERADMIN(타인)
 // ──────────────────────────────────────────
 export async function PATCH(
   req: NextRequest,
@@ -47,8 +48,8 @@ export async function PATCH(
     );
   }
 
-  // Zod 입력 검증
-  const parsed = adminPasswordChangeSchema.safeParse(body);
+  // Zod 입력 검증 — 이름/비밀번호 중 하나 이상
+  const parsed = adminUpdateSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
       {
@@ -74,24 +75,37 @@ export async function PATCH(
     );
   }
 
-  // 비밀번호 bcrypt 해시 — cost 12, 평문/해시 절대 로깅 금지
-  const passwordHash = await bcrypt.hash(parsed.data.password, 12);
+  // 변경 항목만 data에 반영 — 이름은 빈 문자열이면 null, 비밀번호는 bcrypt 해시
+  const data: Prisma.AdminUserUpdateInput = {};
+  const changed: string[] = [];
+  if (parsed.data.name !== undefined) {
+    data.name = parsed.data.name.trim() ? parsed.data.name.trim() : null;
+    changed.push("name");
+  }
+  if (parsed.data.password !== undefined) {
+    // 비밀번호 bcrypt 해시 — cost 12, 평문/해시 절대 로깅 금지
+    data.passwordHash = await bcrypt.hash(parsed.data.password, 12);
+    // 비밀번호를 변경하면 초기 비번 강제 변경 플래그 해제 (비번 값과 무관)
+    data.mustChangePassword = false;
+    changed.push("password");
+  }
 
   try {
-    await prisma.adminUser.update({
+    const updated = await prisma.adminUser.update({
       where: { id },
-      data: { passwordHash },
+      data,
+      select: { id: true, email: true, name: true },
     });
 
-    // 감사 로그 — 비밀번호/해시 미포함 (SECURITY_NOTES §7.3)
-    audit("admin.password_change", { actorId: session.user.id, targetId: id });
+    // 감사 로그 — 비밀번호/해시·이름 값 미포함 (변경 필드명만 기록)
+    audit("admin.update", { actorId: session.user.id, targetId: id, fields: changed.join(",") });
 
     return NextResponse.json(
-      { data: { id: existing.id, email: existing.email } },
+      { data: { id: updated.id, email: updated.email, name: updated.name } },
       { status: 200 }
     );
   } catch (err) {
-    logger.error({ err, op: "admin.password_change" }, "비밀번호 변경 실패");
+    logger.error({ err, op: "admin.update" }, "관리자 정보 변경 실패");
     return NextResponse.json(
       { error: { code: "internal_error", message: "서버 오류가 발생했습니다." } },
       { status: 500 }

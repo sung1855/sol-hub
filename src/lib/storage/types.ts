@@ -28,6 +28,13 @@ export interface ImageStorage {
   put(input: { buffer: Buffer; mime: string; ext: string }): Promise<StoredImage>;
 
   /**
+   * 객체 키로 파일 내용을 Buffer로 읽는다 (다운로드용, ADR-0021).
+   * 키 형식 위반/경로 위반/파일 없음 시 throw.
+   * @param key - StoredImage.key 값
+   */
+  read(key: string): Promise<Buffer>;
+
+  /**
    * 객체 키로 파일을 삭제한다.
    * ENOENT(파일 없음)는 정상 케이스로 무시한다.
    * @param key - StoredImage.key 값

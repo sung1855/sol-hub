@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   try {
     // passwordHash는 절대 select 안 함 (SECURITY_NOTES §7.2)
     const admins = await prisma.adminUser.findMany({
-      select: { id: true, email: true, role: true, createdAt: true },
+      select: { id: true, email: true, name: true, role: true, createdAt: true },
       orderBy: { createdAt: "desc" },
     });
 
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { email, password, role } = parsed.data;
+  const { email, name, password, role } = parsed.data;
 
   // 비밀번호 bcrypt 해시 — cost 12 (SECURITY_NOTES §1.3)
   // 비밀번호 평문/해시는 절대 로깅 금지
@@ -94,8 +94,9 @@ export async function POST(req: NextRequest) {
 
   try {
     const created = await prisma.adminUser.create({
-      data: { email, passwordHash, role },
-      select: { id: true, email: true, role: true, createdAt: true },
+      // 이름은 선택 — 빈 문자열은 null로 저장
+      data: { email, name: name?.trim() ? name.trim() : null, passwordHash, role },
+      select: { id: true, email: true, name: true, role: true, createdAt: true },
     });
 
     // 감사 로그 — targetEmail은 마스킹 처리 (SECURITY_NOTES §7.3)

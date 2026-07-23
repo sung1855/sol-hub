@@ -97,7 +97,7 @@ export function ThumbnailUploaderV2({ value, onChange }: Props) {
           focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2
           ${
             value
-              ? "border border-slate-200 dark:border-slate-700"
+              ? "border border-slate-200 dark:border-slate-700 bg-card"
               : "border-2 border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/40 hover:bg-slate-100 dark:hover:bg-slate-900/60"
           }
           ${uploading ? "opacity-60 cursor-progress" : ""}
@@ -137,6 +137,7 @@ export function ThumbnailUploaderV2({ value, onChange }: Props) {
               {uploading ? "업로드 중..." : "썸네일 추가"}
             </p>
             <p className="text-xs text-muted-foreground">PNG · JPEG · WebP · 최대 2MB</p>
+            <p className="text-xs text-muted-foreground">가로형(16:9) 이미지를 권장합니다.</p>
           </div>
         )}
       </div>

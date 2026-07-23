@@ -252,7 +252,7 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
           onChange={(e) => setTitle(e.target.value)}
           maxLength={200}
           required
-          placeholder="솔루션 제목"
+          placeholder="프로젝트 제목"
           aria-describedby={fieldErrors.title ? "title-error" : undefined}
         />
         {fieldErrors.title?.[0] && (
@@ -280,7 +280,7 @@ export function SolutionForm({ mode, initial, submitUrl, submitMethod, categorie
           onChange={(e) => setSummary(e.target.value)}
           maxLength={160}
           required
-          placeholder="솔루션 한 줄 요약"
+          placeholder="프로젝트 한 줄 요약"
           aria-describedby={fieldErrors.summary ? "summary-error" : undefined}
         />
         {fieldErrors.summary?.[0] && (

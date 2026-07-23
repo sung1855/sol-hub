@@ -10,6 +10,7 @@ import { SearchBar } from "@/components/SearchBar";
 import { TagFilter } from "@/components/TagFilter";
 import { CategoryFilter } from "@/components/CategoryFilter";
 import { Pagination } from "@/components/Pagination";
+import { SortControl, SORT_OPTIONS, type SortValue } from "@/components/SortControl";
 
 // M1: 매 요청마다 최신 데이터 제공 — 캐싱 전략은 별도 ADR로 결정
 export const dynamic = "force-dynamic";
@@ -29,6 +30,14 @@ export default async function Home({ searchParams }: PageProps) {
   const category = typeof categoryParam === "string" && categoryParam.trim()
     ? categoryParam.trim()
     : null;
+
+  // 정렬 기준 파싱 — latest(기본) / rating / comments
+  const sortParam = rawParams["sort"];
+  const sort: SortValue =
+    typeof sortParam === "string" &&
+    SORT_OPTIONS.some((o) => o.value === sortParam)
+      ? (sortParam as SortValue)
+      : "latest";
 
   // 카테고리 목록 조회 (sortOrder asc)
   const categories = await prisma.category.findMany({
@@ -58,28 +67,98 @@ export default async function Home({ searchParams }: PageProps) {
     ],
   };
 
-  // 정렬은 createdAt desc 고정
-  const orderBy = { createdAt: "desc" as const };
+  // 평점순(평균 점수)은 Prisma orderBy로 직접 정렬 불가 → 매칭 솔루션 전체의 정렬키를
+  // 집계해 메모리에서 정렬 후 페이징한다. (해커톤 규모: 솔루션 수십 개라 비용 미미)
+  const baseList = await prisma.solution.findMany({
+    where,
+    select: { id: true, createdAt: true },
+  });
+  const allIds = baseList.map((s) => s.id);
 
-  // 목록 + 전체 건수 트랜잭션으로 동시 조회
-  const [items, total] = await prisma.$transaction([
-    prisma.solution.findMany({
-      where,
-      orderBy,
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-      select: {
-        slug: true,
-        title: true,
-        summary: true,
-        thumbnailUrl: true,
-        tags: true,
-      },
-    }),
-    prisma.solution.count({ where }),
-  ]);
+  // 평균 별점 + 댓글 수 집계 — 매칭 전체 기준 (ADR-0020)
+  const ratingBySolution = new Map<string, { average: number; count: number }>();
+  const commentBySolution = new Map<string, number>();
+  if (allIds.length > 0) {
+    const [ratingGroups, commentGroups] = await Promise.all([
+      prisma.solutionRating.groupBy({
+        by: ["solutionId"],
+        where: { solutionId: { in: allIds } },
+        _avg: { score: true },
+        _count: true,
+      }),
+      prisma.solutionComment.groupBy({
+        by: ["solutionId"],
+        where: { solutionId: { in: allIds } },
+        _count: true,
+      }),
+    ]);
+    for (const g of ratingGroups) {
+      ratingBySolution.set(g.solutionId, {
+        average: g._avg.score ?? 0,
+        count: g._count,
+      });
+    }
+    for (const g of commentGroups) {
+      commentBySolution.set(g.solutionId, g._count);
+    }
+  }
 
+  // 정렬 — 평점순/댓글순은 동점 시 최신순으로 tie-break
+  const sortedRefs = baseList
+    .map((s) => ({
+      id: s.id,
+      created: s.createdAt.getTime(),
+      avg: ratingBySolution.get(s.id)?.average ?? 0,
+      rcount: ratingBySolution.get(s.id)?.count ?? 0,
+      ccount: commentBySolution.get(s.id) ?? 0,
+    }))
+    .sort((a, b) => {
+      if (sort === "rating")
+        return b.avg - a.avg || b.rcount - a.rcount || b.created - a.created;
+      if (sort === "comments")
+        return b.ccount - a.ccount || b.created - a.created;
+      return b.created - a.created; // latest
+    });
+
+  const total = sortedRefs.length;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  // 현재 페이지 슬라이스 → 카드 데이터 조회 (정렬 순서 보존)
+  const pageRefs = sortedRefs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const pageIds = pageRefs.map((s) => s.id);
+  const itemsRaw =
+    pageIds.length > 0
+      ? await prisma.solution.findMany({
+          where: { id: { in: pageIds } },
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            summary: true,
+            thumbnailUrl: true,
+            tags: true,
+            createdAt: true,
+          },
+        })
+      : [];
+  const itemsById = new Map(itemsRaw.map((s) => [s.id, s]));
+  const cards = pageRefs.flatMap((ref) => {
+    const it = itemsById.get(ref.id);
+    if (!it) return [];
+    return [
+      {
+        slug: it.slug,
+        title: it.title,
+        summary: it.summary,
+        thumbnailUrl: it.thumbnailUrl,
+        tags: it.tags,
+        averageRating: ref.rcount > 0 ? ref.avg : null,
+        ratingCount: ref.rcount,
+        commentCount: ref.ccount,
+        createdAt: it.createdAt,
+      },
+    ];
+  });
 
   // TagFilter용: 공개된 모든 솔루션의 태그 집계
   // 사용 빈도 desc로 정렬 — TagFilter가 상위 N개만 노출하므로 인기 태그 우선
@@ -100,6 +179,7 @@ export default async function Home({ searchParams }: PageProps) {
   if (q) paginationQuery.q = q;
   if (tags.length > 0) paginationQuery.tags = tags.join(",");
   if (category) paginationQuery.category = category;
+  if (sort !== "latest") paginationQuery.sort = sort;
 
   // 검색/필터 적용 여부
   const hasFilter = q.length > 0 || tags.length > 0 || category !== null;
@@ -108,9 +188,9 @@ export default async function Home({ searchParams }: PageProps) {
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
       {/* 히어로 섹션 */}
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-50">솔루션</h1>
+        <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-50">프로젝트</h1>
         <p className="mt-2 text-base text-slate-500 dark:text-slate-400">
-          다양한 웹 프로젝트 솔루션을 한 자리에서 확인하세요.
+          해커톤 출품 프로젝트를 한 자리에서 확인하세요.
         </p>
       </div>
 
@@ -150,7 +230,7 @@ export default async function Home({ searchParams }: PageProps) {
       )}
 
       {/* 빈 상태 — DESIGN_SYSTEM §6.2 empty + §6.4 다크 변형 */}
-      {items.length === 0 ? (
+      {cards.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 border border-dashed border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-900">
           <Inbox size={48} className="text-slate-300 dark:text-slate-600 mb-4" aria-hidden="true" />
           {hasFilter ? (
@@ -165,21 +245,35 @@ export default async function Home({ searchParams }: PageProps) {
             </>
           ) : (
             <>
-              <p className="text-base text-slate-500 dark:text-slate-400">표시할 솔루션이 없습니다.</p>
+              <p className="text-base text-slate-500 dark:text-slate-400">표시할 프로젝트가 없습니다.</p>
               <p className="mt-1 text-sm text-slate-400 dark:text-slate-500">
-                관리자 페이지에서 첫 솔루션을 추가해보세요.
+                관리자 페이지에서 첫 프로젝트를 추가해보세요.
               </p>
             </>
           )}
         </div>
       ) : (
         <>
+          {/* 총 건수 + 정렬 기준 */}
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-sm text-muted-foreground">총 {total}건</span>
+            <SortControl
+              current={sort}
+              baseUrl="/"
+              query={{
+                q: q || undefined,
+                tags: tags.length > 0 ? tags.join(",") : undefined,
+                category: category || undefined,
+              }}
+            />
+          </div>
+
           {/* 카드 그리드 — DESIGN_SYSTEM §4.3 반응형 */}
           <ul
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-10"
-            aria-label="솔루션 목록"
+            aria-label="프로젝트 목록"
           >
-            {items.map((solution) => (
+            {cards.map((solution) => (
               <li key={solution.slug}>
                 <SolutionCard solution={solution} />
               </li>

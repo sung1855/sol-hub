@@ -116,21 +116,22 @@ body {
   font-family: var(--font-sans);
 }
 
-/* shiki dual-theme 색상 토글 — M2-6 rehype-pretty-code (github-light / github-dark)
-   rehype-pretty-code가 <code>/<pre>에 --shiki-light / --shiki-dark CSS 변수를 인라인 주입.
-   라이트 모드: --shiki-light 값을 color로 사용.
-   다크 모드(.dark 클래스): --shiki-dark 값을 color로 사용.
-   배경색은 keepBackground:true 설정으로 --shiki-light-bg / --shiki-dark-bg 변수로 주입. */
-code,
-pre {
-  color: var(--shiki-light);
-  background-color: var(--shiki-light-bg);
+/* 인라인 코드(코드 블록 밖의 <code>) — chip 스타일.
+   ADR-0019: 코드 블록(pre > code)은 CodeBlock 컴포넌트(react-syntax-highlighter, oneDark)가
+   자체 인라인 스타일로 렌더하므로 여기서는 인라인 코드만 다룬다. */
+:not(pre) > code {
+  padding: 0.15em 0.4em;
+  border-radius: 0.25rem;
+  font-size: 0.875em;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  background-color: #f1f5f9;
+  color: #1e293b;
+  word-break: break-word;
 }
 
-html.dark code,
-html.dark pre {
-  color: var(--shiki-dark);
-  background-color: var(--shiki-dark-bg);
+html.dark :not(pre) > code {
+  background-color: #1e293b;
+  color: #e2e8f0;
 }
 
 /* prefers-reduced-motion 대응 — DESIGN_SYSTEM §7 A11y */

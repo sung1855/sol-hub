@@ -6,33 +6,18 @@ import { MarkdownAsync } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { Options as SanitizeSchema } from "rehype-sanitize";
-import rehypePrettyCode from "rehype-pretty-code";
-import type { Options as PrettyCodeOptions } from "rehype-pretty-code";
 import { cn } from "@/lib/utils";
 import { withBase } from "@/lib/basePath";
-
-// shiki 이중 테마 설정 — github-light (라이트) / github-dark (다크)
-// dual theme 출력 시 --shiki-light / --shiki-dark CSS 변수로 색상을 인라인 주입
-// globals.css의 shiki dual-theme CSS로 .dark 클래스에서 다크 색상 활성화
-const prettyCodeOptions: PrettyCodeOptions = {
-  // 라이트·다크 이중 테마 — rehype-pretty-code dual theme 패턴
-  theme: {
-    light: "github-light",
-    dark: "github-dark",
-  },
-  // 테마 배경색 유지 (shiki-light-bg / shiki-dark-bg 변수 출력)
-  keepBackground: true,
-  // 미지원 언어는 plaintext 폴백
-  defaultLang: "plaintext",
-};
+import { getYouTubeId, isVideoUrl } from "@/lib/markdownMedia";
+import { YouTubeEmbed, VideoEmbed } from "@/components/MediaEmbed";
+import { CodeBlock } from "@/components/CodeBlock";
 
 // ADR-0010 허용 노드 / 차단 노드 정책 반영
 // defaultSchema(GitHub schema) 기준으로 위험 태그 명시적 차단 + 프로토콜 화이트리스트 유지
-// M2-6: shiki가 생성하는 인라인 style / data-* 속성 허용 추가
-//        (shiki inline style은 color 값만 — 외부 fetch/스크립트 없음, 위험 낮음)
+// ADR-0019: 코드 강조는 sanitize 이후 React 컴포넌트(CodeBlock, react-syntax-highlighter)에서 수행.
+//   파이프라인은 코드 텍스트 + language-* 클래스만 보존하면 됨(아래 code/pre 오버라이드 참조).
 const sanitizeSchema: SanitizeSchema = {
   ...defaultSchema,
-  // a / img / shiki 관련 속성 화이트리스트 강화
   attributes: {
     ...defaultSchema.attributes,
     a: [
@@ -41,46 +26,15 @@ const sanitizeSchema: SanitizeSchema = {
       ["target"],
       ["rel"],
     ],
-    img: [
-      ...(defaultSchema.attributes?.img ?? []),
-    ],
-    // shiki가 색상 span에 style 속성을 주입 — color 값만이므로 허용
-    span: [
-      ...(defaultSchema.attributes?.span ?? []),
-      ["style"],
-      ["className"],
-    ],
-    // 코드 블록 메타데이터 — rehype-pretty-code data-language / data-theme 등
-    code: [
-      ...(defaultSchema.attributes?.code ?? []),
-      ["style"],
-      ["className"],
-      ["data-language"],
-      ["data-theme"],
-    ],
-    pre: [
-      ...(defaultSchema.attributes?.pre ?? []),
-      ["style"],
-      ["className"],
-      ["data-language"],
-      ["data-theme"],
-    ],
-    // rehype-pretty-code가 <figure> 래퍼를 생성하는 경우를 대비
-    figure: [
-      ...(defaultSchema.attributes?.figure ?? []),
-      ["data-rehype-pretty-code-figure"],
-      ["className"],
-    ],
+    img: [...(defaultSchema.attributes?.img ?? [])],
+    // 코드 블록 언어 인식용 className(language-*) 보존 — CodeBlock 오버라이드가 사용.
+    // ADR-0019: 강조 색상은 sanitize 이후 컴포넌트에서 주입하므로 style/data-* 허용 불필요(보안 강화).
+    code: [...(defaultSchema.attributes?.code ?? []), ["className"]],
   },
-  // tagNames: figure를 허용 태그 목록에 추가 (defaultSchema에 없을 수 있음)
-  tagNames: [
-    ...(defaultSchema.tagNames ?? []).filter(
-      // script / iframe / object / embed / style 명시적 차단 (defense in depth)
-      (t) => !["script", "iframe", "object", "embed", "style"].includes(t)
-    ),
-    // rehype-pretty-code 래퍼 태그 — 아직 없으면 추가
-    ...(!( defaultSchema.tagNames ?? []).includes("figure") ? ["figure"] : []),
-  ],
+  // script / iframe / object / embed / style 명시적 차단 (defense in depth)
+  tagNames: (defaultSchema.tagNames ?? []).filter(
+    (t) => !["script", "iframe", "object", "embed", "style"].includes(t)
+  ),
   // href / src 프로토콜은 defaultSchema의 protocols 정의 그대로 사용
   // (http, https, mailto 등 화이트리스트 — javascript: / data: 자동 차단)
 };
@@ -114,20 +68,26 @@ interface Props {
   className?: string;
 }
 
-// M2-6: rehype-pretty-code는 비동기 플러그인 — async 서버 컴포넌트로 선언
-// MarkdownAsync를 사용하여 await 지원 (react-markdown v10 API)
 export async function MarkdownRenderer({ source, className }: Props) {
   return (
     <div className={cn(proseClass, className)}>
       <MarkdownAsync
         remarkPlugins={[remarkGfm]}
-        rehypePlugins={[
-          // 순서 중요: pretty-code 먼저(shiki 색상 span 생성) → sanitize 나중(허용 속성 필터)
-          // sanitize 스키마에 span/code/pre의 style/data-* 속성 허용 추가됨 (위 sanitizeSchema 참조)
-          [rehypePrettyCode, prettyCodeOptions],
-          [rehypeSanitize, sanitizeSchema],
-        ]}
+        rehypePlugins={[[rehypeSanitize, sanitizeSchema]]}
         components={{
+          // 코드 블록 — language-* 클래스가 있거나 줄바꿈 포함 시 CodeBlock(Prism oneDark)로 렌더.
+          // 인라인 코드는 기본 <code> 유지.
+          code: ({ className: cls, children }) => {
+            const text = String(children ?? "");
+            const match = /language-(\w+)/.exec(cls || "");
+            const isBlock = !!match || text.includes("\n");
+            if (!isBlock) {
+              return <code className={cls}>{children}</code>;
+            }
+            return <CodeBlock language={match?.[1]} value={text.replace(/\n$/, "")} />;
+          },
+          // 코드 블록 래퍼 <pre>는 CodeBlock이 자체 컨테이너를 가지므로 제거(이중 pre 방지)
+          pre: ({ children }) => <>{children}</>,
           // 링크 — 외부 URL 자동 target=_blank / rel=noopener noreferrer 주입
           a: ({ href, children, ...rest }) => {
             const external = isExternalUrl(href);
@@ -149,14 +109,21 @@ export async function MarkdownRenderer({ source, className }: Props) {
               </a>
             );
           },
-          // 이미지 — ADR-0010: https:// 또는 /uploads/ 출처만 허용
+          // 이미지/미디어 — ![](url) 토큰을 출처·종류에 따라 변환
+          // (YouTube → iframe 임베드, 영상 파일 → <video>, 그 외 → <img>)
           img: ({ src, alt, ...rest }) => {
-            if (
-              typeof src !== "string" ||
-              !/^(https:\/\/|\/uploads\/)/i.test(src)
-            ) {
+            if (typeof src !== "string") return null;
+            // YouTube URL → privacy-enhanced 임베드
+            const ytId = getYouTubeId(src);
+            if (ytId) return <YouTubeEmbed id={ytId} title={alt || undefined} />;
+            // ADR-0010: https:// 또는 /uploads/ 출처만 허용
+            if (!/^(https:\/\/|\/uploads\/)/i.test(src)) {
               // 허용되지 않는 출처 — 렌더 생략
               return null;
+            }
+            // 영상 파일(mp4/webm/mov) → <video>
+            if (isVideoUrl(src)) {
+              return <VideoEmbed src={src} title={alt || undefined} />;
             }
             // Markdown 컨텐츠는 width/height 메타 없음 — next/image LCP 최적화 효과 미미
             return (

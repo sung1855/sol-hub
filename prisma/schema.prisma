@@ -17,6 +17,13 @@ enum AdminRole {
   EDITOR
 }
 
+// 게시판 글 유형 — 공지사항(NOTICE)은 SUPERADMIN/ADMIN만 작성, 일반(GENERAL)은 전 역할 작성.
+// enum 선언 순서가 정렬 기준(NOTICE 우선)으로도 쓰임 → 목록 상단 고정.
+enum BoardType {
+  NOTICE
+  GENERAL
+}
+
 model Solution {
   id           String               @id @default(cuid())
   slug         String               @unique
@@ -40,6 +47,13 @@ model Solution {
   createdBy    AdminUser?           @relation("SolutionCreator", fields: [createdById], references: [id], onDelete: SetNull)
   // 외부 링크 목록 — externalUrl 단일 컬럼 대체 (최대 3개)
   links        SolutionLink[]
+  // 관리자 별점·댓글 (ADR-0020)
+  ratings      SolutionRating[]
+  comments     SolutionComment[]
+  // 다운로드 첨부파일 (ADR-0021)
+  attachments  SolutionAttachment[]
+  // 담당 팀원 — 팀원에게 편집 권한 부여
+  team         SolutionTeamMember[]
 
   @@index([published, createdAt])
   @@index([categoryId])
@@ -104,10 +118,147 @@ model SolutionSlugAlias {
 model AdminUser {
   id           String     @id @default(cuid())
   email        String     @unique
+  // 사용자명(이름) — 표시용, 선택(기존 행 호환을 위해 nullable)
+  name         String?
+  // 부서·직책 — 직원 CSV 임포트 데이터(팀원 피커 검색·식별용), 선택
+  department   String?
+  position     String?
   passwordHash String
+  // 초기 비밀번호(일괄 등록 시 부여) 사용 여부 — true면 로그인 시 변경 강제.
+  // 비밀번호를 변경하면 false로 해제(비번 값과 무관하게 판정).
+  mustChangePassword Boolean @default(false)
   // 역할 enum — 기존 admin은 default ADMIN으로 자동 채워짐
   role         AdminRole  @default(ADMIN)
   createdAt    DateTime   @default(now())
   // 등록한 솔루션 목록 — SolutionCreator 역참조
   solutions    Solution[] @relation("SolutionCreator")
+  // 작성한 별점·댓글 (ADR-0020)
+  ratings      SolutionRating[]
+  comments     SolutionComment[]
+  // 담당 팀원으로 속한 솔루션 (편집 권한 부여)
+  teamMemberships SolutionTeamMember[]
+  // 게시판 — 작성한 글·댓글 (작성자 삭제 시 SetNull)
+  boardPosts    BoardPost[]    @relation("BoardAuthor")
+  boardComments BoardComment[] @relation("BoardCommentAuthor")
+}
+
+// 솔루션 별점 — 관리자 1인 1평점 (ADR-0020)
+// 관리자/솔루션 삭제 시 cascade로 자동 정리 (@@unique 일관성 유지)
+model SolutionRating {
+  id          String    @id @default(cuid())
+  solutionId  String
+  solution    Solution  @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+  adminUserId String
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  score       Int // 1~5
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([solutionId, adminUserId])
+  @@index([solutionId])
+}
+
+// 솔루션 댓글 — 관리자 작성, plain text (ADR-0020). 1단계 답글(대댓글) 지원.
+// 솔루션 삭제 시 cascade. 작성자 삭제 시 SetNull (본문 보존, "(삭제된 관리자)" 표시)
+model SolutionComment {
+  id          String     @id @default(cuid())
+  solutionId  String
+  solution    Solution   @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+  adminUserId String?
+  adminUser   AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  content     String // plain text, 최대 1000자 (앱 검증)
+  // 대댓글 — 부모 댓글(최상위만 부모가 될 수 있음, 1단계). 부모 삭제 시 답글도 cascade
+  parentId    String?
+  parent      SolutionComment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     SolutionComment[] @relation("CommentReplies")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([solutionId, createdAt])
+  @@index([parentId])
+}
+
+// 솔루션 첨부파일 — 다운로드 가능한 파일 (ADR-0021). 관리자 편집 화면에서 등록.
+// 솔루션 삭제 시 cascade. 원본 파일명·MIME·크기를 보존해 표시·다운로드에 사용.
+model SolutionAttachment {
+  id         String   @id @default(cuid())
+  solutionId String
+  solution   Solution @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+  url        String // /uploads/<uuid>.<ext>
+  key        String // <uuid>.<ext> — 다운로드 시 파일 읽기 키
+  filename   String // 원본 파일명 (표시·다운로드용)
+  mime       String
+  size       Int
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([solutionId, sortOrder])
+}
+
+// 솔루션 담당 팀원 — 솔루션별 팀원 목록. 팀원으로 추가된 AdminUser는 해당 솔루션 편집 권한을 얻음.
+// 솔루션/관리자 삭제 시 cascade. (solutionId, adminUserId) 유니크로 중복 추가 방지.
+model SolutionTeamMember {
+  id          String    @id @default(cuid())
+  solutionId  String
+  solution    Solution  @relation(fields: [solutionId], references: [id], onDelete: Cascade)
+  adminUserId String
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@unique([solutionId, adminUserId])
+  @@index([solutionId])
+  @@index([adminUserId])
+}
+
+// 게시판 글 — 스태프 전용(/admin/board). 공지사항/일반 게시글. 본문은 plain text.
+// 작성자 삭제 시 SetNull(본문 보존). 댓글·첨부는 cascade.
+model BoardPost {
+  id          String            @id @default(cuid())
+  type        BoardType         @default(GENERAL)
+  title       String // 최대 200자 (앱 검증)
+  content     String // plain text, 최대 50,000자 (앱 검증)
+  createdById String?
+  createdBy   AdminUser?        @relation("BoardAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  comments    BoardComment[]
+  attachments BoardAttachment[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([type, createdAt])
+  @@index([createdAt])
+  @@index([createdById])
+}
+
+// 게시판 댓글 — SolutionComment 구조와 동일. 1단계 답글 지원.
+model BoardComment {
+  id          String        @id @default(cuid())
+  boardPostId String
+  post        BoardPost     @relation(fields: [boardPostId], references: [id], onDelete: Cascade)
+  adminUserId String?
+  adminUser   AdminUser?    @relation("BoardCommentAuthor", fields: [adminUserId], references: [id], onDelete: SetNull)
+  content     String // plain text, 최대 1000자 (앱 검증)
+  parentId    String?
+  parent      BoardComment?  @relation("BoardCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     BoardComment[] @relation("BoardCommentReplies")
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([boardPostId, createdAt])
+  @@index([parentId])
+}
+
+// 게시판 첨부파일 — SolutionAttachment 구조와 동일.
+model BoardAttachment {
+  id          String    @id @default(cuid())
+  boardPostId String
+  post        BoardPost @relation(fields: [boardPostId], references: [id], onDelete: Cascade)
+  url         String // /uploads/<uuid>.<ext>
+  key         String // <uuid>.<ext> — 다운로드 시 파일 읽기 키
+  filename    String // 원본 파일명 (표시·다운로드용)
+  mime        String
+  size        Int
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  @@index([boardPostId, sortOrder])
 }

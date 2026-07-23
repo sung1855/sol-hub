@@ -19,6 +19,10 @@ interface SearchBarProps {
   category?: string | null;
   /** debounce 대기 시간(ms). 0이면 debounce 비활성. 기본 300. */
   debounceMs?: number;
+  /** 입력 placeholder (기본 "프로젝트 검색...") */
+  placeholder?: string;
+  /** 접근성 라벨 (기본 "프로젝트 검색") */
+  ariaLabel?: string;
 }
 
 /**
@@ -33,6 +37,8 @@ export function SearchBar({
   initialTags = "",
   category,
   debounceMs = 300,
+  placeholder = "프로젝트 검색...",
+  ariaLabel = "프로젝트 검색",
 }: SearchBarProps) {
   // 검색어 controlled state
   const [value, setValue] = useState(initialQ);
@@ -108,9 +114,9 @@ export function SearchBar({
           name="q"
           value={value}
           onChange={(e) => setValue(e.currentTarget.value)}
-          placeholder="솔루션 검색..."
+          placeholder={placeholder}
           className="pl-9"
-          aria-label="솔루션 검색"
+          aria-label={ariaLabel}
         />
       </div>
 

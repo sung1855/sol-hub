@@ -108,8 +108,8 @@ describe("POST /api/uploads", () => {
   it("Content-Length 가 MAX_SIZE+64KB 초과 시 formData 파싱 없이 413 을 반환한다", async () => {
     mockAdminSession();
 
-    // MAX_SIZE(2MB) + 64KB + 1 byte 를 Content-Length 로 지정
-    const oversizedLength = 2 * 1024 * 1024 + 64 * 1024 + 1;
+    // MAX_SIZE(영상 20MB) + 64KB + 1 byte 를 Content-Length 로 지정
+    const oversizedLength = 20 * 1024 * 1024 + 64 * 1024 + 1;
     const req = makeRequestWithContentLength(oversizedLength);
 
     const res = await POST(req);
@@ -118,11 +118,30 @@ describe("POST /api/uploads", () => {
     expect(body.error.code).toBe("file_too_large");
   });
 
-  // ─── 크기 초과 ──────────────────────────────────────────────
-  it("file.size > 2MB 이면 413 과 error.code='file_too_large' 를 반환한다", async () => {
+  // ─── 절대 상한 초과 (20MB) ──────────────────────────────────
+  it("file.size > 20MB(절대 상한) 이면 magic bytes 검사 전 413 을 반환한다", async () => {
     mockAdminSession();
 
-    // 2MB + 1 byte 파일 (실제 File 객체 생성)
+    // 20MB + 1 byte 파일 — 종류 무관 coarse gate 에서 차단
+    const oversizedBuffer = new Uint8Array(20 * 1024 * 1024 + 1);
+    const oversizedFile = new File([oversizedBuffer], "huge.mp4", {
+      type: "video/mp4",
+    });
+
+    const req = makeUploadRequest(oversizedFile);
+
+    const res = await POST(req);
+    expect(res.status).toBe(413);
+    const body = await res.json();
+    expect(body.error.code).toBe("file_too_large");
+  });
+
+  // ─── 이미지 종류별 크기 초과 (2MB) ──────────────────────────
+  it("이미지가 2MB 초과면 MIME 감지 후 413 을 반환한다", async () => {
+    mockAdminSession();
+    // png 로 감지되지만 2MB 초과 → 이미지 상한(2MB) 위반
+    mockFileTypeFromBuffer.mockResolvedValue({ mime: "image/png", ext: "png" });
+
     const oversizedBuffer = new Uint8Array(2 * 1024 * 1024 + 1);
     const oversizedFile = new File([oversizedBuffer], "large.png", {
       type: "image/png",
@@ -134,6 +153,35 @@ describe("POST /api/uploads", () => {
     expect(res.status).toBe(413);
     const body = await res.json();
     expect(body.error.code).toBe("file_too_large");
+  });
+
+  // ─── 정상 영상(mp4) 업로드 ──────────────────────────────────
+  it("정상 MP4 업로드 시 201 과 /uploads/<uuid>.mp4 형식의 data.url 을 반환한다", async () => {
+    mockAdminSession();
+
+    mockFileTypeFromBuffer.mockResolvedValue({ mime: "video/mp4", ext: "mp4" });
+    mockPut.mockResolvedValue({
+      url: "/uploads/550e8400-e29b-41d4-a716-446655440002.mp4",
+      key: "550e8400-e29b-41d4-a716-446655440002.mp4",
+      mime: "video/mp4",
+      size: 12,
+    });
+
+    // mp4 ftyp 박스 흉내 (실제 검증은 mock 이 대행)
+    const mp4File = new File(
+      [new Uint8Array([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70])],
+      "clip.mp4",
+      { type: "video/mp4" }
+    );
+    const req = makeUploadRequest(mp4File);
+
+    const res = await POST(req);
+    expect(res.status).toBe(201);
+
+    const body = await res.json();
+    expect(body.data.url).toMatch(
+      /^\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.mp4$/
+    );
   });
 
   // ─── magic bytes 불일치 ─────────────────────────────────────

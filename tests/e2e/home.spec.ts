@@ -53,7 +53,7 @@ test.describe("홈 페이지 스모크", () => {
     await page.goto("/solutions/3d-planner");
 
     // 헤더 로고 클릭
-    await page.getByRole("link", { name: "sol-hub" }).click();
+    await page.getByRole("link", { name: "2026 솔리데오 AX 해커톤" }).click();
 
     // 홈(/) 으로 복귀 확인
     await expect(page).toHaveURL("/");

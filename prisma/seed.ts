@@ -32,6 +32,12 @@ async function main() {
     { slug: "graphics-3d", name: "그래픽·3D", sortOrder: 20 },
     { slug: "productivity", name: "생산성", sortOrder: 30 },
     { slug: "collaboration", name: "협업", sortOrder: 40 },
+    // 2026 솔리데오 AX 해커톤 카테고리
+    { slug: "ai-automation", name: "AI업무자동화", sortOrder: 50 },
+    { slug: "ai-agent", name: "AI Agent서비스", sortOrder: 60 },
+    { slug: "on-prem-ai", name: "폐쇄망 AI개발", sortOrder: 70 },
+    { slug: "data-insight", name: "데이터&인사이트", sortOrder: 80 },
+    { slug: "free-topic", name: "자유주제", sortOrder: 90 },
   ];
   const categoryMap: Record<string, string> = {};
   for (const cat of categoryDefs) {
@@ -61,7 +67,7 @@ async function main() {
     title: string;
     summary: string;
     description: string;
-    thumbnailUrl: string;
+    thumbnailUrl: string | null;
     tags: string[];
     published: boolean;
     categoryId: string;
@@ -275,6 +281,97 @@ curl -s https://api.example.com/users | json-formatter --sort
         { label: "문의", url: "https://nspace24.com/", sortOrder: 1 },
       ],
     },
+    {
+      slug: "color-palette-studio",
+      title: "Color Palette Studio",
+      summary:
+        "이미지·키워드에서 조화로운 색상 팔레트를 추출·생성하고 CSS/Tailwind/Figma 토큰으로 내보내는 디자인 도구.",
+      description: `**🎨 Color Palette Studio**는 디자이너와 개발자가 일관된 색 시스템을 빠르게 만들 수 있도록 돕는 팔레트 도구입니다.
+
+## ✨ 주요 기능
+
+- 이미지 업로드 시 지배 색상 자동 추출
+- 명도·채도 기반 보조/강조 색 자동 제안
+- WCAG 대비비(AA/AAA) 실시간 검사
+- CSS 변수 / Tailwind config / Figma 토큰 내보내기
+
+## 🚀 사용 방법
+
+1. 기준 색 또는 이미지를 업로드합니다.
+2. 생성된 팔레트에서 색을 조정합니다.
+3. 원하는 형식으로 내보냅니다.
+
+> 접근성 검사를 통과한 색 조합만 손쉽게 선별할 수 있습니다.`,
+      thumbnailUrl: null,
+      tags: ["color", "design", "palette", "css", "accessibility"],
+      published: true,
+      categoryId: categoryMap["graphics-3d"],
+      links: [
+        { label: "프로젝트 열기", url: "https://github.com/example/color-palette-studio", sortOrder: 0 },
+      ],
+    },
+    {
+      slug: "api-mock-server",
+      title: "API Mock Server",
+      summary:
+        "OpenAPI 스펙만으로 즉시 가짜 REST API 서버를 띄워 프론트엔드 개발·테스트를 가속하는 목 서버.",
+      description: `**🛠️ API Mock Server**는 백엔드가 준비되기 전에도 실제와 유사한 응답으로 프론트엔드를 개발할 수 있게 해주는 도구입니다.
+
+## ✨ 주요 기능
+
+- OpenAPI(Swagger) 스펙 import로 엔드포인트 자동 생성
+- 지연·오류·랜덤 응답 시뮬레이션
+- 시나리오별 응답 프리셋 저장
+- CORS·인증 헤더 모킹
+
+## 🚀 사용 방법
+
+1. OpenAPI 스펙(yaml/json)을 불러옵니다.
+2. 엔드포인트별 응답을 커스터마이즈합니다.
+3. 로컬 포트로 목 서버를 실행합니다.
+
+\`\`\`bash
+npx api-mock-server --spec openapi.yaml --port 4000
+\`\`\`
+
+> 네트워크 지연·5xx 오류를 주입해 엣지 케이스를 미리 검증하세요.`,
+      thumbnailUrl: null,
+      tags: ["api", "mock", "openapi", "testing", "developer-tools"],
+      published: true,
+      categoryId: categoryMap["developer-tools"],
+      links: [
+        { label: "프로젝트 열기", url: "https://github.com/example/api-mock-server", sortOrder: 0 },
+      ],
+    },
+    {
+      slug: "focus-timer",
+      title: "Focus Timer",
+      summary:
+        "포모도로 기반 집중 타이머. 작업·휴식 사이클 자동화, 방해 차단, 일별 집중 통계 제공.",
+      description: `**⚡ Focus Timer**는 포모도로 기법으로 깊은 집중을 돕는 가벼운 타이머입니다.
+
+## ✨ 주요 기능
+
+- 작업/휴식 사이클 자동 전환
+- 집중 중 알림·사이트 방해 차단
+- 일별·주별 집중 시간 통계
+- 작업 태그별 시간 기록
+
+## 🚀 사용 방법
+
+1. 집중할 작업과 사이클 길이를 설정합니다.
+2. 시작을 누르고 작업에 몰입합니다.
+3. 통계에서 집중 패턴을 확인합니다.
+
+> "큰 일도 25분 단위로 쪼개면 시작이 쉬워집니다."`,
+      thumbnailUrl: null,
+      tags: ["pomodoro", "productivity", "timer", "focus"],
+      published: true,
+      categoryId: categoryMap["productivity"],
+      links: [
+        { label: "프로젝트 열기", url: "https://github.com/example/focus-timer", sortOrder: 0 },
+      ],
+    },
   ];
 
   for (const sol of solutions) {
@@ -327,7 +424,61 @@ curl -s https://api.example.com/users | json-formatter --sort
     }
   }
 
-  console.log(`시드 완료: 관리자 1명, 솔루션 ${solutions.length}건, asset ${nspace ? 2 : 0}건`);
+  // 별점·댓글 시드 (ADR-0020) — 시드 admin이 일부 솔루션에 작성. 멱등(삭제 후 생성).
+  const ratingSeed: Record<string, number> = {
+    "3d-planner": 5,
+    "kanban-lite": 4,
+    "diagram-studio": 5,
+    "json-formatter": 4,
+  };
+  const commentSeed: Record<string, string[]> = {
+    "3d-planner": [
+      "브라우저에서 바로 3D 배치가 되는 게 인상적입니다.",
+      "GLTF 익스포트 품질이 좋네요.",
+    ],
+    "kanban-lite": ["가볍고 빠릅니다. 단축키만으로 충분히 쓸 만해요."],
+  };
+
+  for (const [slug, score] of Object.entries(ratingSeed)) {
+    const sol = await prisma.solution.findUnique({ where: { slug }, select: { id: true } });
+    if (!sol) continue;
+    await prisma.solutionRating.deleteMany({
+      where: { solutionId: sol.id, adminUserId: admin.id },
+    });
+    await prisma.solutionRating.create({
+      data: { solutionId: sol.id, adminUserId: admin.id, score },
+    });
+  }
+
+  for (const [slug, contents] of Object.entries(commentSeed)) {
+    const sol = await prisma.solution.findUnique({ where: { slug }, select: { id: true } });
+    if (!sol) continue;
+    // deleteMany는 답글(parentId 있는 행)도 함께 제거 — 재시드 멱등
+    await prisma.solutionComment.deleteMany({
+      where: { solutionId: sol.id, adminUserId: admin.id },
+    });
+    let firstId: string | null = null;
+    for (const content of contents) {
+      const created = await prisma.solutionComment.create({
+        data: { solutionId: sol.id, adminUserId: admin.id, content },
+        select: { id: true },
+      });
+      if (firstId === null) firstId = created.id;
+    }
+    // 3d-planner 첫 댓글에 샘플 답글 1건 (대댓글 데모)
+    if (slug === "3d-planner" && firstId) {
+      await prisma.solutionComment.create({
+        data: {
+          solutionId: sol.id,
+          adminUserId: admin.id,
+          content: "감사합니다! GLTF 외에 OBJ도 지원 예정입니다.",
+          parentId: firstId,
+        },
+      });
+    }
+  }
+
+  console.log(`시드 완료: 관리자 1명, 솔루션 ${solutions.length}건, asset ${nspace ? 2 : 0}건, 별점/댓글 포함`);
 }
 
 main()

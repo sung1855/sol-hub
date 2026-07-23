@@ -124,7 +124,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         // 성공 — 카운터 증가 없음. 정상 사용자는 무제한 로그인 가능.
         audit("auth.login.success", { email });
-        return { id: user.id, email: user.email, role: user.role as AdminRole };
+        return {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role as AdminRole,
+          // 초기 비밀번호 변경 강제 플래그 — DB 기준(비번 값과 무관, 변경 시 해제)
+          mustChangePassword: user.mustChangePassword,
+        };
       },
     }),
   ],
@@ -135,6 +142,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         // AdminRole enum 값(SUPERADMIN/ADMIN/EDITOR)을 토큰에 저장
         token.role = (user as { role: AdminRole }).role;
         token.email = user.email;
+        // 이름(표시용) — 없으면 null
+        token.name = (user as { name?: string | null }).name ?? null;
+        // 초기 비밀번호 사용 여부 — 변경 강제 판단용
+        token.mustChangePassword =
+          (user as { mustChangePassword?: boolean }).mustChangePassword ?? false;
         token.sub = user.id;
       }
       return token;
@@ -144,6 +156,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (session.user) {
         session.user.role = token.role as AdminRole;
         session.user.email = token.email as string;
+        // 이름(표시용) 반영 — 없으면 null
+        session.user.name = (token.name as string | null | undefined) ?? null;
+        // 초기 비밀번호 변경 강제 플래그
+        session.user.mustChangePassword =
+          (token.mustChangePassword as boolean | undefined) ?? false;
         if (token.sub) {
           session.user.id = token.sub;
         }

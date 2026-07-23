@@ -12,6 +12,9 @@ const passwordSchema = z
 export const adminRoleSchema = z.enum(["SUPERADMIN", "ADMIN", "EDITOR"]);
 export type AdminRoleValue = z.infer<typeof adminRoleSchema>;
 
+// 사용자명(이름) — 표시용, 100자 이하. 빈 문자열 허용(저장 시 null 처리)
+const nameSchema = z.string().trim().max(100, "이름은 100자 이하여야 합니다.");
+
 export const adminCreateSchema = z.object({
   email: z
     .string()
@@ -19,6 +22,8 @@ export const adminCreateSchema = z.object({
     .toLowerCase()
     .email("이메일 형식이 아닙니다.")
     .max(200),
+  // 이름 — 선택
+  name: nameSchema.optional(),
   password: passwordSchema,
   // role 미전달 시 기본값 ADMIN — 기존 동작 호환
   role: adminRoleSchema.default("ADMIN"),
@@ -27,6 +32,16 @@ export const adminCreateSchema = z.object({
 export const adminPasswordChangeSchema = z.object({
   password: passwordSchema,
 });
+
+// 관리자 수정(이름/비밀번호) — 최소 한 항목 필요
+export const adminUpdateSchema = z
+  .object({
+    name: nameSchema.optional(),
+    password: passwordSchema.optional(),
+  })
+  .refine((d) => d.name !== undefined || d.password !== undefined, {
+    message: "변경할 항목이 없습니다.",
+  });
 
 // 역할 변경 전용 스키마 — PATCH /api/admins/[id]/role
 export const adminUpdateRoleSchema = z.object({

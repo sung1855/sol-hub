@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
+import Script from "next/script";
+import { LogIn, Settings } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AuthProvider } from "@/components/AuthProvider";
+import { auth } from "@/lib/auth";
+import { withBase } from "@/lib/basePath";
 import { pretendard } from "./fonts";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "sol-hub",
-  description: "다양한 웹 프로젝트 솔루션을 한 자리에",
+  title: "2026 솔리데오 AX 해커톤",
+  description: "해커톤 출품 프로젝트를 한 자리에서 확인하세요.",
 };
 
 export default async function RootLayout({
@@ -20,21 +24,25 @@ export default async function RootLayout({
   const headerStore = await headers();
   const nonce = headerStore.get("x-nonce") ?? undefined;
 
+  // 로그인 상태 — 헤더 우측 버튼 분기 (로그인 / 관리)
+  const session = await auth();
+
   return (
-    <html lang="ko" suppressHydrationWarning className={pretendard.variable}>
-      <head>
-        {/* FOUC 방지 인라인 스크립트 — 브라우저 파싱 즉시 실행하여 dark 클래스 선결정 (DESIGN_SYSTEM §1.3, ADR-0013).
-            <head> 안에 둬야 HTML 표준(<script>는 <html>의 직접 자식 불가)과 hydration 규칙 모두 충족.
-            dangerouslySetInnerHTML: 정적 문자열이므로 XSS 위험 없음 (SECURITY_NOTES와 충돌 없음).
-            nonce: proxy.ts가 생성한 요청별 nonce — CSP script-src 'nonce-...' 허용 (ADR-0016). */}
-        <script
-          nonce={nonce}
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('sol-hub-theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);}catch(e){}})();`,
-          }}
-        />
-      </head>
+    <html
+      lang="ko"
+      suppressHydrationWarning
+      className={`${pretendard.variable} scroll-smooth`}
+    >
       <body className="font-sans bg-background text-foreground min-h-screen flex flex-col">
+        {/* FOUC 방지 테마 초기화 (DESIGN_SYSTEM §1.3, ADR-0013).
+            next/script beforeInteractive — Next가 문서 <head>에 hydration 전 주입하므로
+            React 트리에 <script>를 직접 렌더하지 않음(React 19의 script-tag 경고 회피).
+            CSP: script-src 'self' 허용(+요청별 nonce, ADR-0016). */}
+        <Script
+          src={withBase("/theme-init.js")}
+          strategy="beforeInteractive"
+          nonce={nonce}
+        />
         <AuthProvider>
         {/* 스킵 링크 — DESIGN_SYSTEM §7.2 A11y */}
         <a
@@ -47,15 +55,44 @@ export default async function RootLayout({
         {/* 상단 sticky 헤더 */}
         <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
           <div className="max-w-7xl mx-auto px-4 sm:px-8 h-14 flex items-center justify-between">
-            {/* next/link 사용 — ESLint no-html-link-for-pages 준수 */}
-            <Link
-              href="/"
-              className="text-lg font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded"
-            >
-              sol-hub
-            </Link>
-            {/* 헤더 우측 영역 — 테마 토글 (DESIGN_SYSTEM §1.3, ADR-0013) */}
-            <ThemeToggle />
+            {/* 브랜드 영역 — 그라데이션 타이틀 + 구분선 + 서브타이틀 */}
+            <div className="flex items-center gap-3 min-w-0">
+              {/* next/link 사용 — ESLint no-html-link-for-pages 준수 */}
+              <Link
+                href="/"
+                className="shrink-0 text-lg font-extrabold bg-gradient-to-r from-indigo-500 via-purple-500 to-fuchsia-500 bg-clip-text text-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded"
+              >
+                2026 솔리데오 AX 해커톤
+              </Link>
+              <span className="hidden sm:inline text-slate-300 dark:text-slate-600" aria-hidden="true">
+                |
+              </span>
+              <span className="hidden sm:inline truncate text-sm font-medium text-slate-500 dark:text-slate-400">
+                데이터로 그리는 혁신적인 미래
+              </span>
+            </div>
+            {/* 헤더 우측 영역 — 로그인/관리 버튼 + 테마 토글 */}
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              {session?.user ? (
+                <Link
+                  href="/admin"
+                  className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 bg-card border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-900/40 transition-colors"
+                >
+                  <Settings size={16} aria-hidden="true" />
+                  관리
+                </Link>
+              ) : (
+                <Link
+                  href="/admin/login"
+                  className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 bg-card border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-900/40 transition-colors"
+                >
+                  <LogIn size={16} aria-hidden="true" />
+                  로그인
+                </Link>
+              )}
+              {/* 테마 토글 (DESIGN_SYSTEM §1.3, ADR-0013) */}
+              <ThemeToggle />
+            </div>
           </div>
         </header>
 

@@ -59,14 +59,14 @@ describe("SearchBar", () => {
   it("input 의 value 는 initialQ 값이다", () => {
     render(<SearchBar initialQ="react" action="/" />);
 
-    const input = screen.getByRole("searchbox", { name: "솔루션 검색" });
+    const input = screen.getByRole("searchbox", { name: "프로젝트 검색" });
     expect((input as HTMLInputElement).value).toBe("react");
   });
 
   it("initialQ 가 빈 문자열이면 input value 도 빈 문자열이다", () => {
     render(<SearchBar initialQ="" action="/" />);
 
-    const input = screen.getByRole("searchbox", { name: "솔루션 검색" });
+    const input = screen.getByRole("searchbox", { name: "프로젝트 검색" });
     expect((input as HTMLInputElement).value).toBe("");
   });
 
@@ -139,7 +139,7 @@ describe("SearchBar", () => {
 
     it("입력 후 300ms 경과 전에는 router.replace 가 호출되지 않는다", () => {
       render(<SearchBar initialQ="" action="/" />);
-      const input = screen.getByRole("searchbox", { name: "솔루션 검색" });
+      const input = screen.getByRole("searchbox", { name: "프로젝트 검색" });
 
       fireEvent.change(input, { target: { value: "3D" } });
       // 200ms만 경과 — 아직 호출 없음
@@ -152,7 +152,7 @@ describe("SearchBar", () => {
 
     it("입력 후 300ms 경과 시 router.replace 가 호출된다", () => {
       render(<SearchBar initialQ="" action="/" />);
-      const input = screen.getByRole("searchbox", { name: "솔루션 검색" });
+      const input = screen.getByRole("searchbox", { name: "프로젝트 검색" });
 
       fireEvent.change(input, { target: { value: "3D" } });
       act(() => {
@@ -165,7 +165,7 @@ describe("SearchBar", () => {
 
     it("300ms 전에 추가 입력 시 타이머가 리셋된다 (마지막 입력 기준 300ms)", () => {
       render(<SearchBar initialQ="" action="/" />);
-      const input = screen.getByRole("searchbox", { name: "솔루션 검색" });
+      const input = screen.getByRole("searchbox", { name: "프로젝트 검색" });
 
       fireEvent.change(input, { target: { value: "3" } });
       act(() => {
@@ -196,7 +196,7 @@ describe("SearchBar", () => {
           category="tools"
         />
       );
-      const input = screen.getByRole("searchbox", { name: "솔루션 검색" });
+      const input = screen.getByRole("searchbox", { name: "프로젝트 검색" });
 
       fireEvent.change(input, { target: { value: "next" } });
       act(() => {
@@ -216,7 +216,7 @@ describe("SearchBar", () => {
 
     it("검색어가 initialQ 와 동일하면 debounce navigate 하지 않는다", () => {
       render(<SearchBar initialQ="react" action="/" />);
-      const input = screen.getByRole("searchbox", { name: "솔루션 검색" });
+      const input = screen.getByRole("searchbox", { name: "프로젝트 검색" });
 
       // initialQ와 같은 값으로 변경 (사실상 변화 없음)
       fireEvent.change(input, { target: { value: "react" } });
@@ -229,7 +229,7 @@ describe("SearchBar", () => {
 
     it("검색어를 빈 문자열로 지우면 q 파라미터 없이 navigate 한다", () => {
       render(<SearchBar initialQ="react" action="/" />);
-      const input = screen.getByRole("searchbox", { name: "솔루션 검색" });
+      const input = screen.getByRole("searchbox", { name: "프로젝트 검색" });
 
       // 검색어 지우기 (initialQ="react"와 다른 값)
       fireEvent.change(input, { target: { value: "" } });
@@ -263,7 +263,7 @@ describe("SearchBar", () => {
 
     it("폼 submit 시 router.push 가 즉시 호출된다", () => {
       render(<SearchBar initialQ="" action="/" />);
-      const input = screen.getByRole("searchbox", { name: "솔루션 검색" });
+      const input = screen.getByRole("searchbox", { name: "프로젝트 검색" });
       const form = input.closest("form")!;
 
       fireEvent.change(input, { target: { value: "react" } });
@@ -278,7 +278,7 @@ describe("SearchBar", () => {
 
     it("폼 submit 후 타이머가 취소되어 추가 replace 가 발생하지 않는다", () => {
       render(<SearchBar initialQ="" action="/" />);
-      const input = screen.getByRole("searchbox", { name: "솔루션 검색" });
+      const input = screen.getByRole("searchbox", { name: "프로젝트 검색" });
       const form = input.closest("form")!;
 
       fireEvent.change(input, { target: { value: "react" } });
@@ -302,7 +302,7 @@ describe("SearchBar", () => {
           category="tools"
         />
       );
-      const input = screen.getByRole("searchbox", { name: "솔루션 검색" });
+      const input = screen.getByRole("searchbox", { name: "프로젝트 검색" });
       const form = input.closest("form")!;
 
       fireEvent.change(input, { target: { value: "vitest" } });
@@ -336,7 +336,7 @@ describe("SearchBar", () => {
 
     it("debounceMs=0 시 입력 후 타이머 경과해도 replace 가 호출되지 않는다", () => {
       render(<SearchBar initialQ="" action="/" debounceMs={0} />);
-      const input = screen.getByRole("searchbox", { name: "솔루션 검색" });
+      const input = screen.getByRole("searchbox", { name: "프로젝트 검색" });
 
       fireEvent.change(input, { target: { value: "test" } });
       act(() => {
@@ -348,7 +348,7 @@ describe("SearchBar", () => {
 
     it("debounceMs=0 이어도 submit 시 router.push 는 정상 동작한다", () => {
       render(<SearchBar initialQ="" action="/" debounceMs={0} />);
-      const input = screen.getByRole("searchbox", { name: "솔루션 검색" });
+      const input = screen.getByRole("searchbox", { name: "프로젝트 검색" });
       const form = input.closest("form")!;
 
       fireEvent.change(input, { target: { value: "test" } });
@@ -366,7 +366,7 @@ describe("SearchBar", () => {
   describe("initialQ 외부 변경 동기화", () => {
     it("initialQ prop 이 바뀌면 input value 도 동기화된다", () => {
       const { rerender } = render(<SearchBar initialQ="react" action="/" />);
-      const input = screen.getByRole("searchbox", { name: "솔루션 검색" });
+      const input = screen.getByRole("searchbox", { name: "프로젝트 검색" });
       expect((input as HTMLInputElement).value).toBe("react");
 
       rerender(<SearchBar initialQ="next" action="/" />);

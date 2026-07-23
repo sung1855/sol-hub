@@ -3,9 +3,11 @@
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { canEditSolution } from "@/lib/authGuard";
+import { canEditSolution, hasRole } from "@/lib/authGuard";
 import { SolutionFormV2 } from "../../../_components/SolutionFormV2";
 import { AssetManagerV2 } from "../../../_components/AssetManagerV2";
+import { AttachmentManagerV2 } from "../../../_components/AttachmentManagerV2";
+import { TeamManagerV2 } from "../../../_components/TeamManagerV2";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -23,6 +25,16 @@ export default async function EditSolutionV2Page({ params, searchParams }: Props
       include: {
         assets: { orderBy: { sortOrder: "asc" } },
         links: { orderBy: { sortOrder: "asc" } },
+        attachments: { orderBy: { sortOrder: "asc" } },
+        // 담당 팀원 — 편집 권한 판정 + 팀 관리 UI 초기값
+        team: {
+          orderBy: { createdAt: "asc" },
+          include: {
+            adminUser: {
+              select: { id: true, name: true, email: true, department: true, position: true },
+            },
+          },
+        },
       },
     }),
     prisma.category.findMany({
@@ -32,7 +44,13 @@ export default async function EditSolutionV2Page({ params, searchParams }: Props
   ]);
 
   if (!solution) notFound();
-  if (!canEditSolution(session, solution.createdById)) redirect("/admin/solutions");
+  const teamMemberIds = solution.team.map((t) => t.adminUserId);
+  if (!canEditSolution(session, solution.createdById, teamMemberIds))
+    redirect("/admin/solutions");
+  // 팀 구성 변경(추가/삭제)은 등록자 본인 또는 SUPERADMIN/ADMIN만 (팀원은 불가)
+  const canManageTeam =
+    solution.createdById === session?.user?.id ||
+    hasRole(session, "SUPERADMIN", "ADMIN");
 
   return (
     <div className="max-w-[1600px] mx-auto px-4 sm:px-8 py-8">
@@ -41,7 +59,7 @@ export default async function EditSolutionV2Page({ params, searchParams }: Props
           role="status"
           className="mb-6 rounded-md border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-300"
         >
-          솔루션이 등록되었습니다. 아래 <strong>추가 스크린샷</strong> 영역에서 이미지를 더
+          프로젝트가 등록되었습니다. 아래 <strong>추가 스크린샷</strong> 영역에서 이미지를 더
           등록할 수 있습니다.
         </div>
       )}
@@ -62,6 +80,35 @@ export default async function EditSolutionV2Page({ params, searchParams }: Props
         submitUrl={`/api/solutions/${slug}`}
         submitMethod="PATCH"
         categories={categories}
+        sidebarExtra={
+          <>
+            <AttachmentManagerV2
+              solutionSlug={slug}
+              initialAttachments={solution.attachments.map((a) => ({
+                id: a.id,
+                url: a.url,
+                filename: a.filename,
+                mime: a.mime,
+                size: a.size,
+                sortOrder: a.sortOrder,
+              }))}
+            />
+            <TeamManagerV2
+              solutionSlug={slug}
+              canManage={canManageTeam}
+              initialMembers={solution.team.map((t) => ({
+                id: t.id,
+                adminUser: {
+                  id: t.adminUser.id,
+                  name: t.adminUser.name,
+                  email: t.adminUser.email,
+                  department: t.adminUser.department,
+                  position: t.adminUser.position,
+                },
+              }))}
+            />
+          </>
+        }
       >
         <AssetManagerV2
           solutionSlug={slug}

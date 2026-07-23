@@ -25,12 +25,12 @@ export function SolutionGallery({ assets }: Props) {
       {assets.map((asset, index) => (
         <figure key={asset.id} className="flex flex-col gap-1">
           {/* 이미지 — 16:9 비율 고정 */}
-          <div className="relative aspect-video overflow-hidden rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
+          <div className="relative aspect-video overflow-hidden rounded-md border border-slate-200 dark:border-slate-700 bg-card">
             <Image
               src={withBase(asset.url)}
               alt={asset.caption ?? `스크린샷 ${index + 1}`}
               fill
-              className="object-cover"
+              className="object-contain"
               sizes="(max-width: 640px) 50vw, 33vw"
             />
           </div>

@@ -50,8 +50,11 @@ function buildCspWithNonce(nonce: string): string {
     `script-src 'self' 'nonce-${nonce}'`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
+    "media-src 'self'",
     "font-src 'self' data:",
     "connect-src 'self'",
+    // YouTube 임베드(youtube-nocookie) 허용 — 그 외 프레임 차단
+    "frame-src https://www.youtube-nocookie.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -78,9 +81,7 @@ const ADMINS_WINDOW_MS = 60 * 60 * 1000;
 const CATEGORIES_LIMIT = 60;
 const CATEGORIES_WINDOW_MS = 60 * 60 * 1000;
 
-/** uploads: 20회 / 1시간 */
-const UPLOADS_LIMIT = 20;
-const UPLOADS_WINDOW_MS = 60 * 60 * 1000;
+// uploads rate limit은 Route Handler(src/app/api/uploads/route.ts)로 이동 (matcher 제외)
 
 // ──────────────────────────────────────────
 // 429 응답 생성 헬퍼 (SECURITY_NOTES §3.3)
@@ -256,22 +257,10 @@ export async function proxy(req: NextRequest) {
   }
 
   // ────────────────────────────────────────
-  // 6. /api/uploads/* — JWT 검증 + rate limit
+  // 6. /api/uploads/* — 미들웨어에서 제외 (matcher에 없음).
+  //    대용량 multipart 바디가 Edge 미들웨어를 통과할 때 파싱이 깨지는 문제를 피하기 위해
+  //    인증·rate limit을 Route Handler(Node, src/app/api/uploads/route.ts)에서 직접 수행한다.
   // ────────────────────────────────────────
-  if (pathname.startsWith("/api/uploads")) {
-    const token = await tokenFromRequest(req);
-    if (!token || !isValidRole(token.role)) {
-      return unauthorized();
-    }
-
-    const key = `uploads:${ip}`;
-    const result = await checkRateLimit(key, UPLOADS_LIMIT, UPLOADS_WINDOW_MS);
-    if (!result.ok) {
-      return tooManyRequests(result.resetMs, pathname, ip);
-    }
-
-    return NextResponse.next({ request: { headers: requestHeaders } });
-  }
 
   // ────────────────────────────────────────
   // 7. /admin/* (login 제외, 위에서 처리됨) — JWT 검증 + role 확인
@@ -300,7 +289,8 @@ export const config = {
   matcher: [
     "/admin/:path*",
     "/api/solutions/:path*",
-    "/api/uploads/:path*",
+    // /api/uploads는 제외 — 대용량 multipart 바디의 Edge 미들웨어 통과 문제 회피.
+    //   인증·rate limit은 Route Handler에서 직접 수행한다.
     "/api/admins/:path*",
     "/api/categories/:path*",
     "/api/auth/callback/credentials",

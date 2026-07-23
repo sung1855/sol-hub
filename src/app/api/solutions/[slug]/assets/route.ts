@@ -29,7 +29,7 @@ export async function GET(
 
     if (!solution) {
       return NextResponse.json(
-        { error: { code: "not_found", message: "솔루션을 찾을 수 없습니다." } },
+        { error: { code: "not_found", message: "프로젝트를 찾을 수 없습니다." } },
         { status: 404 }
       );
     }
@@ -99,23 +99,33 @@ export async function POST(
     );
   }
 
-  // 솔루션 존재 확인 — createdById 포함 (EDITOR 소유 검사용)
+  // 솔루션 존재 확인 — createdById + 팀원(편집 권한) 포함
   const solution = await prisma.solution.findUnique({
     where: { slug },
-    select: { id: true, createdById: true },
+    select: {
+      id: true,
+      createdById: true,
+      team: { select: { adminUserId: true } },
+    },
   });
 
   if (!solution) {
     return NextResponse.json(
-      { error: { code: "not_found", message: "솔루션을 찾을 수 없습니다." } },
+      { error: { code: "not_found", message: "프로젝트를 찾을 수 없습니다." } },
       { status: 404 }
     );
   }
 
-  // EDITOR 소유 검사 — 자기 등록 솔루션에만 asset 추가 가능
-  if (!canEditSolution(session, solution.createdById)) {
+  // EDITOR 편집 검사 — 등록자 본인 또는 담당 팀원만 asset 추가 가능
+  if (
+    !canEditSolution(
+      session,
+      solution.createdById,
+      solution.team?.map((t) => t.adminUserId)
+    )
+  ) {
     return NextResponse.json(
-      { error: { code: "forbidden", message: "이 솔루션을 편집할 권한이 없습니다." } },
+      { error: { code: "forbidden", message: "이 프로젝트를 편집할 권한이 없습니다." } },
       { status: 403 }
     );
   }

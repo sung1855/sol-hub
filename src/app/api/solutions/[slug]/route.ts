@@ -26,7 +26,7 @@ export async function GET(
 
     if (!solution) {
       return NextResponse.json(
-        { error: { code: "not_found", message: "솔루션을 찾을 수 없습니다." } },
+        { error: { code: "not_found", message: "프로젝트를 찾을 수 없습니다." } },
         { status: 404 }
       );
     }
@@ -97,19 +97,28 @@ export async function PATCH(
     );
   }
 
-  // 수정 대상 존재 확인 — createdById 포함 (소유 검사용)
-  const existing = await prisma.solution.findUnique({ where: { slug } });
+  // 수정 대상 존재 확인 — createdById + 팀원(편집 권한) 포함
+  const existing = await prisma.solution.findUnique({
+    where: { slug },
+    include: { team: { select: { adminUserId: true } } },
+  });
   if (!existing) {
     return NextResponse.json(
-      { error: { code: "not_found", message: "솔루션을 찾을 수 없습니다." } },
+      { error: { code: "not_found", message: "프로젝트를 찾을 수 없습니다." } },
       { status: 404 }
     );
   }
 
-  // EDITOR 소유 검사 — 자기 등록 솔루션만 편집 가능
-  if (!canEditSolution(session, existing.createdById)) {
+  // EDITOR 편집 검사 — 등록자 본인 또는 담당 팀원만 편집 가능
+  if (
+    !canEditSolution(
+      session,
+      existing.createdById,
+      existing.team?.map((t) => t.adminUserId)
+    )
+  ) {
     return NextResponse.json(
-      { error: { code: "forbidden", message: "이 솔루션을 편집할 권한이 없습니다." } },
+      { error: { code: "forbidden", message: "이 프로젝트를 편집할 권한이 없습니다." } },
       { status: 403 }
     );
   }
@@ -234,19 +243,28 @@ export async function DELETE(
 
   const { slug } = await params;
 
-  // 삭제 대상 존재 확인 — createdById 포함 (소유 검사용)
-  const existing = await prisma.solution.findUnique({ where: { slug } });
+  // 삭제 대상 존재 확인 — createdById + 팀원(편집 권한) 포함
+  const existing = await prisma.solution.findUnique({
+    where: { slug },
+    include: { team: { select: { adminUserId: true } } },
+  });
   if (!existing) {
     return NextResponse.json(
-      { error: { code: "not_found", message: "솔루션을 찾을 수 없습니다." } },
+      { error: { code: "not_found", message: "프로젝트를 찾을 수 없습니다." } },
       { status: 404 }
     );
   }
 
-  // EDITOR 소유 검사 — 자기 등록 솔루션만 삭제 가능
-  if (!canEditSolution(session, existing.createdById)) {
+  // EDITOR 편집 검사 — 등록자 본인 또는 담당 팀원만 삭제 가능
+  if (
+    !canEditSolution(
+      session,
+      existing.createdById,
+      existing.team?.map((t) => t.adminUserId)
+    )
+  ) {
     return NextResponse.json(
-      { error: { code: "forbidden", message: "이 솔루션을 삭제할 권한이 없습니다." } },
+      { error: { code: "forbidden", message: "이 프로젝트를 삭제할 권한이 없습니다." } },
       { status: 403 }
     );
   }

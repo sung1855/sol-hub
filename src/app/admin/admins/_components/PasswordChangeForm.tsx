@@ -66,7 +66,7 @@ export function PasswordChangeForm({ adminId, isSelf = false }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-6 max-w-md">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-6">
       {/* 폼 전체 에러 */}
       {formError && (
         <div

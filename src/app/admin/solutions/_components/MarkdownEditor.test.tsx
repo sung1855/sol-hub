@@ -377,3 +377,307 @@ describe("MarkdownEditor — 3-state split 모드", () => {
     expect(screen.queryByTestId("markdown-preview")).toBeNull();
   });
 });
+
+// ─── 케이스 16~19: 서식 툴바 ─────────────────────────────────────────────────
+
+describe("MarkdownEditor — 서식 툴바", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  /** textarea selection 을 설정한다 */
+  function setSelection(start: number, end: number) {
+    const ta = screen.getByRole("textbox") as HTMLTextAreaElement;
+    ta.focus();
+    ta.selectionStart = start;
+    ta.selectionEnd = end;
+    return ta;
+  }
+
+  it("케이스 16: 굵게 버튼 — 선택 텍스트를 ** 로 감싼 값으로 onChange", () => {
+    const onChange = vi.fn();
+    render(<MarkdownEditor value="hello world" onChange={onChange} />);
+
+    setSelection(0, 5); // "hello" 선택
+    fireEvent.click(screen.getByRole("button", { name: "굵게 (Ctrl+B)" }));
+
+    expect(onChange).toHaveBeenCalledWith("**hello** world");
+  });
+
+  it("케이스 17: 목록 버튼 — 여러 줄 각각에 '- ' prefix 적용", () => {
+    const onChange = vi.fn();
+    render(<MarkdownEditor value={"a\nb"} onChange={onChange} />);
+
+    setSelection(0, 3); // 전체 선택
+    fireEvent.click(screen.getByRole("button", { name: "목록" }));
+
+    expect(onChange).toHaveBeenCalledWith("- a\n- b");
+  });
+
+  it("케이스 18: 링크 버튼 — 선택 텍스트를 라벨로 한 링크 토큰 삽입", () => {
+    const onChange = vi.fn();
+    render(<MarkdownEditor value="docs" onChange={onChange} />);
+
+    setSelection(0, 4);
+    fireEvent.click(screen.getByRole("button", { name: "링크 (Ctrl+K)" }));
+
+    expect(onChange).toHaveBeenCalledWith("[docs](https://)");
+  });
+
+  it("케이스 19: 표 버튼 — GFM 표 골격이 삽입된다", () => {
+    const onChange = vi.fn();
+    render(<MarkdownEditor value="" onChange={onChange} />);
+
+    setSelection(0, 0);
+    fireEvent.click(screen.getByRole("button", { name: "표" }));
+
+    expect(onChange).toHaveBeenCalledWith(
+      expect.stringContaining("| --- | --- |")
+    );
+  });
+});
+
+// ─── 케이스 20~22: 키보드 단축키 ─────────────────────────────────────────────
+
+describe("MarkdownEditor — 키보드 단축키", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("케이스 20: Ctrl+B 로 선택 텍스트를 굵게 처리한다", () => {
+    const onChange = vi.fn();
+    render(<MarkdownEditor value="bold" onChange={onChange} />);
+
+    const ta = screen.getByRole("textbox") as HTMLTextAreaElement;
+    ta.selectionStart = 0;
+    ta.selectionEnd = 4;
+    fireEvent.keyDown(ta, { key: "b", ctrlKey: true });
+
+    expect(onChange).toHaveBeenCalledWith("**bold**");
+  });
+
+  it("케이스 21: Cmd+I 로 기울임 처리한다", () => {
+    const onChange = vi.fn();
+    render(<MarkdownEditor value="it" onChange={onChange} />);
+
+    const ta = screen.getByRole("textbox") as HTMLTextAreaElement;
+    ta.selectionStart = 0;
+    ta.selectionEnd = 2;
+    fireEvent.keyDown(ta, { key: "i", metaKey: true });
+
+    expect(onChange).toHaveBeenCalledWith("*it*");
+  });
+
+  it("케이스 22: 수식어 키 없는 일반 입력은 단축키로 처리되지 않는다", () => {
+    const onChange = vi.fn();
+    render(<MarkdownEditor value="x" onChange={onChange} />);
+
+    const ta = screen.getByRole("textbox") as HTMLTextAreaElement;
+    ta.selectionStart = 0;
+    ta.selectionEnd = 1;
+    fireEvent.keyDown(ta, { key: "b" }); // ctrl/meta 없음
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+// ─── 케이스 23~24: 붙여넣기/드롭 이미지 업로드 ────────────────────────────────
+
+describe("MarkdownEditor — 붙여넣기/드롭 이미지", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("케이스 23: 이미지 붙여넣기 — uploadAndInsert 경로로 토큰 삽입", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ data: { url: "/uploads/paste.png" } }), {
+        status: 201,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+
+    const onChange = vi.fn();
+    render(<MarkdownEditor value="" onChange={onChange} />);
+
+    const ta = screen.getByRole("textbox");
+    const file = new File(["img"], "p.png", { type: "image/png" });
+    await act(async () => {
+      fireEvent.paste(ta, { clipboardData: { files: [file] } });
+    });
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalled();
+      expect(onChange).toHaveBeenCalledWith("![](/uploads/paste.png)");
+    });
+  });
+
+  it("케이스 24: 이미지 드롭 — uploadAndInsert 경로로 토큰 삽입", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ data: { url: "/uploads/drop.png" } }), {
+        status: 201,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+
+    const onChange = vi.fn();
+    render(<MarkdownEditor value="" onChange={onChange} />);
+
+    const ta = screen.getByRole("textbox");
+    const file = new File(["img"], "d.png", { type: "image/png" });
+    await act(async () => {
+      fireEvent.drop(ta, { dataTransfer: { files: [file] } });
+    });
+
+    await waitFor(() => {
+      expect(onChange).toHaveBeenCalledWith("![](/uploads/drop.png)");
+    });
+  });
+});
+
+// ─── 케이스 25: 전체화면 토글 ─────────────────────────────────────────────────
+
+describe("MarkdownEditor — 전체화면", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("케이스 25: 전체화면 버튼 클릭 시 fixed 오버레이 클래스가 적용된다", () => {
+    const { container } = render(
+      <MarkdownEditor value="x" onChange={vi.fn()} />
+    );
+
+    // 최상위 컨테이너는 처음엔 fixed 가 아님
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.className).not.toContain("fixed");
+
+    fireEvent.click(screen.getByRole("button", { name: "전체화면" }));
+
+    expect(root.className).toContain("fixed");
+    // 종료 버튼이 나타나야 한다
+    expect(
+      screen.getByRole("button", { name: "전체화면 종료" })
+    ).toBeInTheDocument();
+  });
+});
+
+// ─── 케이스 26~28: 영상/YouTube 첨부 ──────────────────────────────────────────
+
+describe("MarkdownEditor — 영상 파일 업로드", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+    localStorage.clear();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("케이스 26: 영상 파일 선택 — /api/uploads 업로드 후 ![](url) 토큰 삽입", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ data: { url: "/uploads/clip.mp4" } }), {
+        status: 201,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+
+    const onChange = vi.fn();
+    render(<MarkdownEditor value="" onChange={onChange} />);
+
+    // 영상 input 은 aria-label 로 탐색 (이미지 input 과 구분)
+    const videoInput = document.querySelector(
+      "input[aria-label='본문 영상 파일 선택']"
+    ) as HTMLInputElement;
+    const file = new File(["v"], "clip.mp4", { type: "video/mp4" });
+    Object.defineProperty(videoInput, "files", { value: [file], configurable: true });
+
+    await act(async () => {
+      fireEvent.change(videoInput);
+    });
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalled();
+      expect(onChange).toHaveBeenCalledWith("![](/uploads/clip.mp4)");
+    });
+  });
+});
+
+describe("MarkdownEditor — YouTube 임베드 삽입", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("케이스 27: 유효한 YouTube 링크 → watch URL 토큰 삽입", () => {
+    const onChange = vi.fn();
+    render(<MarkdownEditor value="" onChange={onChange} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "YouTube" }));
+    const input = screen.getByLabelText("YouTube 링크");
+    fireEvent.change(input, {
+      target: { value: "https://youtu.be/dQw4w9WgXcQ" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "삽입" }));
+
+    expect(onChange).toHaveBeenCalledWith(
+      "![](https://www.youtube.com/watch?v=dQw4w9WgXcQ)"
+    );
+  });
+
+  it("케이스 28: 잘못된 링크 → 에러 표시, onChange 호출 없음", () => {
+    const onChange = vi.fn();
+    render(<MarkdownEditor value="" onChange={onChange} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "YouTube" }));
+    fireEvent.change(screen.getByLabelText("YouTube 링크"), {
+      target: { value: "https://vimeo.com/123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "삽입" }));
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("YouTube");
+  });
+});
+
+describe("MarkdownEditor — 샘플 생성", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  const ctx = {
+    title: "테스트솔루션",
+    summary: "한 줄 요약입니다.",
+    tags: ["react"],
+    categoryName: "생산성",
+  };
+
+  it("sampleContext 없으면 버튼 미표시", () => {
+    render(<MarkdownEditor value="" onChange={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "샘플 생성" })).toBeNull();
+  });
+
+  it("빈 에디터 — 클릭 시 즉시 제목 포함 샘플로 onChange", () => {
+    const onChange = vi.fn();
+    render(<MarkdownEditor value="" onChange={onChange} sampleContext={ctx} />);
+    fireEvent.click(screen.getByRole("button", { name: "샘플 생성" }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const arg = onChange.mock.calls[0][0] as string;
+    expect(arg).toContain("테스트솔루션");
+    expect(arg).toContain("## 📋 개요");
+  });
+
+  it("내용 있으면 — 클릭 시 확인 다이얼로그, 대체 클릭 후 onChange", () => {
+    const onChange = vi.fn();
+    render(<MarkdownEditor value="기존 내용" onChange={onChange} sampleContext={ctx} />);
+    fireEvent.click(screen.getByRole("button", { name: "샘플 생성" }));
+    // 즉시 대체하지 않고 다이얼로그 노출
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText("샘플로 대체")).toBeInTheDocument();
+    // "대체" 확인 → onChange 호출
+    fireEvent.click(screen.getByRole("button", { name: "대체" }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0]).toContain("테스트솔루션");
+  });
+});

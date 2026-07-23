@@ -2,6 +2,7 @@
 // 관리자 대시보드 랜딩 — 서버 컴포넌트
 // 미들웨어가 이미 인증을 보장하지만, 서버에서도 auth() 재확인 (defense-in-depth)
 import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/db";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
@@ -23,26 +24,51 @@ export default async function AdminPage() {
     redirect("/admin/login");
   }
 
+  // 현재 로그인 사용자의 프로필(이름·부서·직책) — 세션엔 없어 DB에서 조회
+  const me = await prisma.adminUser.findUnique({
+    where: { id: session.user.id },
+    select: { name: true, department: true, position: true },
+  });
+  // 이름 · 직책 · 부서 — 값이 있는 항목만 표시
+  const profileLine =
+    [me?.name, me?.position, me?.department].filter(Boolean).join(" · ") ||
+    "이름·부서·직책 정보가 없습니다.";
+
   return (
     <div className="max-w-2xl mx-auto py-12 px-4">
       <h1 className="text-2xl font-bold text-foreground mb-2">
-        관리자 대시보드
+        2026 솔리데오 AX 해커톤 관리
       </h1>
       <p className="text-muted-foreground mb-8">
-        sol-hub 솔루션 콘텐츠를 관리합니다.
+        해커톤 출품작 콘텐츠를 관리합니다.
       </p>
 
       {/* 솔루션 관리 카드 */}
       <Card className="mb-6">
         <CardHeader>
-          <CardTitle className="text-base">솔루션 관리</CardTitle>
+          <CardTitle className="text-base">프로젝트 관리</CardTitle>
           <CardDescription>
-            등록된 솔루션을 추가/편집/삭제합니다.
+            등록된 프로젝트를 추가/편집/삭제합니다.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Button asChild>
-            <Link href="/admin/solutions">솔루션 목록 보기</Link>
+            <Link href="/admin/solutions">프로젝트 목록 보기</Link>
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* 게시판 카드 — 전 역할 노출 */}
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle className="text-base">게시판</CardTitle>
+          <CardDescription>
+            공지사항과 일반 게시글을 작성·열람합니다.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button asChild variant="outline">
+            <Link href="/admin/board">게시판 보기</Link>
           </Button>
         </CardContent>
       </Card>
@@ -53,7 +79,7 @@ export default async function AdminPage() {
           <CardHeader>
             <CardTitle className="text-base">카테고리</CardTitle>
             <CardDescription>
-              솔루션 분류 카테고리를 추가/편집/삭제합니다.
+              프로젝트 분류 카테고리를 추가/편집/삭제합니다.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -85,7 +111,7 @@ export default async function AdminPage() {
       <Card className="mb-6">
         <CardHeader>
           <CardTitle className="text-base">로그인 정보</CardTitle>
-          <CardDescription>현재 세션의 관리자 계정입니다.</CardDescription>
+          <CardDescription>{profileLine}</CardDescription>
         </CardHeader>
         <CardContent className="flex items-center justify-between gap-4">
           <div>

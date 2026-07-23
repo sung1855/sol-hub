@@ -53,12 +53,12 @@ test.describe.serial("관리자 CRUD", () => {
   });
 
   // 1. 목록 진입 ---------------------------------------------------
-  test("로그인 후 /admin/solutions 에 진입하면 '새 솔루션' 버튼과 시드 6건이 보인다", async () => {
+  test("로그인 후 /admin/solutions 에 진입하면 '새 프로젝트' 버튼과 시드 6건이 보인다", async () => {
     await sharedPage.goto("/admin/solutions");
     await sharedPage.waitForLoadState("networkidle");
 
-    // Button asChild + Link 조합의 "새 솔루션" 링크 확인
-    await expect(sharedPage.getByRole("link", { name: "새 솔루션" })).toBeVisible({ timeout: 10_000 });
+    // Button asChild + Link 조합의 "새 프로젝트" 링크 확인
+    await expect(sharedPage.getByRole("link", { name: "새 프로젝트" })).toBeVisible({ timeout: 10_000 });
 
     // 시드 데이터 6건이 모두 표에 표시되어야 함
     await expect(sharedPage.getByText("3D Planner")).toBeVisible();

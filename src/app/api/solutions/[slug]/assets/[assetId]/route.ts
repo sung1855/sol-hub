@@ -60,7 +60,11 @@ export async function PATCH(
       id: assetId,
       solution: { slug },
     },
-    include: { solution: { select: { createdById: true } } },
+    include: {
+      solution: {
+        select: { createdById: true, team: { select: { adminUserId: true } } },
+      },
+    },
   });
 
   if (!existing) {
@@ -71,9 +75,15 @@ export async function PATCH(
   }
 
   // EDITOR 소유 검사 — 부모 솔루션의 createdById 기준
-  if (!canEditSolution(session, existing.solution.createdById)) {
+  if (
+    !canEditSolution(
+      session,
+      existing.solution.createdById,
+      existing.solution.team?.map((t) => t.adminUserId)
+    )
+  ) {
     return NextResponse.json(
-      { error: { code: "forbidden", message: "이 솔루션을 편집할 권한이 없습니다." } },
+      { error: { code: "forbidden", message: "이 프로젝트를 편집할 권한이 없습니다." } },
       { status: 403 }
     );
   }
@@ -116,7 +126,11 @@ export async function DELETE(
       id: assetId,
       solution: { slug },
     },
-    include: { solution: { select: { createdById: true } } },
+    include: {
+      solution: {
+        select: { createdById: true, team: { select: { adminUserId: true } } },
+      },
+    },
   });
 
   if (!existing) {
@@ -127,9 +141,15 @@ export async function DELETE(
   }
 
   // EDITOR 소유 검사 — 부모 솔루션의 createdById 기준
-  if (!canEditSolution(session, existing.solution.createdById)) {
+  if (
+    !canEditSolution(
+      session,
+      existing.solution.createdById,
+      existing.solution.team?.map((t) => t.adminUserId)
+    )
+  ) {
     return NextResponse.json(
-      { error: { code: "forbidden", message: "이 솔루션을 삭제할 권한이 없습니다." } },
+      { error: { code: "forbidden", message: "이 프로젝트를 삭제할 권한이 없습니다." } },
       { status: 403 }
     );
   }

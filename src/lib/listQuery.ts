@@ -42,3 +42,6 @@ export function parseListQuery(
 
 // 카드 그리드 4열 × 3행에 맞춘 고정 페이지 크기
 export const PAGE_SIZE = 12;
+
+// 관리자 테이블(목록) 페이지 크기
+export const TABLE_PAGE_SIZE = 20;

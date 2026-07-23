@@ -42,10 +42,15 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
   // 세션 조회 — EDITOR 권한·소유 필터링에 사용
   const session = await auth();
 
-  // EDITOR는 본인 등록 솔루션만 노출 (SUPERADMIN/ADMIN은 전체)
+  // EDITOR는 본인 등록 + 담당 팀 솔루션만 노출 (SUPERADMIN/ADMIN은 전체)
   const ownerFilter: Prisma.SolutionWhereInput =
     session?.user?.role === "EDITOR" && session.user.id
-      ? { createdById: session.user.id }
+      ? {
+          OR: [
+            { createdById: session.user.id },
+            { team: { some: { adminUserId: session.user.id } } },
+          ],
+        }
       : {};
 
   // searchParams await (Next.js 16 async 패턴)
@@ -103,8 +108,9 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
         thumbnailUrl: true,
         published: true,
         createdAt: true,
-        // EDITOR 소유 판별용
+        // EDITOR 편집 판별용 — 등록자 + 담당 팀원
         createdById: true,
+        team: { select: { adminUserId: true } },
         category: {
           select: { name: true, slug: true },
         },
@@ -137,11 +143,21 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-8 py-12">
+      {/* 상단 네비게이션 — 관리자 대시보드로 */}
+      <div className="mb-6">
+        <Link
+          href="/admin"
+          className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+        >
+          ← 관리 대시보드
+        </Link>
+      </div>
+
       {/* 헤더 영역 */}
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-foreground">솔루션 관리</h1>
+        <h1 className="text-2xl font-bold text-foreground">프로젝트 관리</h1>
         <Button asChild>
-          <Link href="/admin/solutions/new">새 솔루션</Link>
+          <Link href="/admin/solutions/new">새 프로젝트</Link>
         </Button>
       </div>
 
@@ -186,7 +202,7 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
           <p className="text-muted-foreground">
             {q || tags.length > 0
               ? "검색 결과가 없습니다."
-              : "등록된 솔루션이 없습니다."}
+              : "등록된 프로젝트가 없습니다."}
           </p>
           {(q || tags.length > 0) && (
             <Link
@@ -273,8 +289,12 @@ export default async function AdminSolutionsPage({ searchParams }: PageProps) {
                   {/* 편집/삭제 액션 */}
                   <TableCell className="text-right">
                     {(() => {
-                      // EDITOR는 자기 등록 솔루션만 편집/삭제 가능
-                      const editable = canEditSolution(session, solution.createdById);
+                      // EDITOR는 자기 등록 + 담당 팀 솔루션만 편집/삭제 가능
+                      const editable = canEditSolution(
+                        session,
+                        solution.createdById,
+                        solution.team.map((t) => t.adminUserId)
+                      );
                       return (
                         <div className="flex items-center justify-end gap-2">
                           {editable ? (

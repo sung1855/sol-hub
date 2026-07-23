@@ -669,3 +669,137 @@ export interface ImageStorage {
 - `@upstash/ratelimit` / `@upstash/redis` API가 Next.js 메이저 업그레이드에서 비호환됨이 확인되면 본 ADR을 Superseded 처리하고 대안(예: `ioredis` + 자체 Lua 스크립트) 재평가.
 
 ---
+
+## ADR-0018 — Markdown 본문 YouTube 임베드 및 영상 파일 첨부 (Amends ADR-0010·0015·0016)
+
+- **일자**: 2026-06-08
+- **상태**: Accepted
+- **참여**: Frontend (구현), Security (정책 공동 소유)
+- **결정**: 솔루션 상세 설명 Markdown 본문에서 **YouTube 임베드**와 **영상 파일(mp4/webm) 첨부**를 지원한다. 단, **rehype-sanitize 스키마는 변경하지 않는다**(ADR-0010 유지). 마크다운에는 sanitize가 허용하는 `![](url)` 토큰만 저장하고, 렌더 시점에 React 컴포넌트 오버라이드(`components.img`)에서 URL을 재검증해 YouTube → `<iframe>`, 영상 확장자 → `<video>`로 변환한다.
+
+### 결정 근거
+
+- 컴포넌트 오버라이드가 만드는 React 요소는 rehype-sanitize 트리를 거치지 않으므로, `iframe`/`video`를 sanitize 화이트리스트에 추가할 필요가 없다 → ADR-0010의 "iframe/object/embed 차단" 정책을 그대로 유지(원시 `<iframe>` HTML은 여전히 제거됨).
+- iframe `src`는 사용자 입력을 그대로 쓰지 않고, 추출한 11자 video id로 `https://www.youtube-nocookie.com/embed/<id>`를 **직접 구성** → 임의 src 주입 불가.
+- `<video>`/iframe은 phrasing content라 `<p>` 내부 무효 중첩이 없도록 래퍼는 `<span class="block">` 사용(hydration 오류 방지).
+
+### 주요 변경
+
+| 항목 | 내용 |
+|---|---|
+| 감지/정규화 헬퍼 | `src/lib/markdownMedia.ts` — `getYouTubeId`, `youTubeEmbedUrl`(nocookie), `isVideoUrl` 등 순수 함수 |
+| 렌더 컴포넌트 | `src/components/MediaEmbed.tsx` — `YouTubeEmbed`/`VideoEmbed` (서버·클라이언트 공용) |
+| 렌더러 | `MarkdownRenderer`·`MarkdownLivePreview`의 `img` 오버라이드에서 YouTube/영상 분기 |
+| 업로드 API | `video/mp4`·`video/webm` 허용, magic bytes 검증 유지. 크기 상한 **이미지 2MB / 영상 20MB**(MIME 확정 후 종류별 검사) |
+| 저장소 | `LocalDiskStorage` 삭제 key 정규식에 `mp4\|webm` 추가 (ADR-0015) |
+| CSP | `src/proxy.ts`에 `frame-src https://www.youtube-nocookie.com` + `media-src 'self'` 추가 (ADR-0016) |
+| 에디터 | `MarkdownEditor` 툴바에 "영상 삽입"·"YouTube" 버튼, 드래그/붙여넣기 영상 허용 |
+
+### 한계 / 되돌릴 조건
+
+- 본문 인라인 미디어(이미지·영상)는 기존과 동일하게 orphan cleanup 대상이 아니다(썸네일/asset만 `deleteUploadFile` 적용). 영상 누적 시 디스크 부담 → ADR-0015의 S3/R2 전환을 앞당길 수 있다.
+- 20MB 영상은 서버에서 메모리로 읽어 magic bytes 검증한다(rate limit 20회/시간). 부하가 문제되면 스트리밍 업로드/스토리지 직접 업로드로 재설계(별도 ADR).
+- 추가 임베드 제공자(Vimeo 등)나 자막/포스터가 필요하면 본 ADR을 확장한다.
+
+---
+
+## ADR-0019 — 코드 강조: shiki → react-syntax-highlighter 전환 (Supersedes M2-6 shiki 결정)
+
+- **일자**: 2026-06-08
+- **상태**: Accepted
+- **참여**: Frontend (구현), Security (sanitize 정책 공동 소유)
+- **결정**: Markdown 코드 블록 구문 강조를 **shiki + rehype-pretty-code(rehype 파이프라인, async)**에서 **react-syntax-highlighter(Prism, sync) 기반 공용 `CodeBlock` 컴포넌트**로 전환한다. 코드 블록은 macOS 창 헤더(언어 라벨 + 신호등) + **OneDark(항상 다크)** + 줄번호로 렌더한다(markdown.develop-on.co.kr 스타일 참고).
+
+### 결정 근거
+
+- 기존: 공개 페이지(`MarkdownRenderer`, RSC)만 shiki 강조가 적용되고, 어드민 라이브 미리보기(`MarkdownLivePreview`, client)는 shiki가 async라 **강조 없이 plain**으로 렌더 → 미리보기가 실제 출력과 불일치.
+- react-syntax-highlighter는 **동기**라 서버·클라이언트 양쪽에서 동일하게 렌더 가능 → **미리보기 == 공개 페이지**.
+- 강조를 **sanitize 이후 React 컴포넌트**에서 수행(`code`/`pre` 오버라이드 → `CodeBlock`). 파이프라인은 코드 텍스트 + `language-*` 클래스만 보존 → **rehype-sanitize 스키마에서 shiki용 `span[style]`·`data-*` 허용을 제거**(보안 강화, ADR-0010 차단 정책 유지: 원시 `<iframe>`/`<style>` 등 여전히 차단).
+
+### 주요 변경
+
+| 항목 | 내용 |
+|---|---|
+| 신규 컴포넌트 | `src/components/CodeBlock.tsx` — PrismLight + oneDark + 줄번호 + 창 헤더(언어 큐레이션 등록) |
+| 렌더러 | `MarkdownRenderer`·`MarkdownLivePreview`에 `code`/`pre` 오버라이드 추가(블록 코드 → `CodeBlock`, 인라인 코드 → 기본 `<code>`) |
+| sanitize | shiki용 `span[style]`/`code`·`pre` `data-*`/`figure` 허용 제거, `code[className]`만 유지 |
+| globals.css | shiki dual-theme CSS 변수 블록 제거, 인라인 코드 chip 스타일만 유지 |
+| 의존성 | `shiki`·`rehype-pretty-code` **제거**, `react-syntax-highlighter`(+types) 추가 |
+
+### 한계 / 되돌릴 조건
+
+- `CodeBlock`은 `PrismLight`에 **큐레이션된 언어만 등록** — 미등록 언어는 plain 텍스트(에러 없음). 필요 언어는 등록 목록에 추가.
+- 코드 블록은 **항상 다크(OneDark)** — 라이트 페이지에서도 다크 "코드 창"으로 표시(의도된 디자인).
+- 어드민 미리보기 클라이언트 번들에 Prism이 포함된다(공개 페이지는 RSC라 서버 렌더 → 클라 번들 영향 없음). 번들이 문제되면 등록 언어를 더 줄이거나 lazy 로딩 재검토.
+
+---
+
+## ADR-0020 — 솔루션 댓글·별점 (관리자 작성 UGC)
+
+- **일자**: 2026-06-08
+- **상태**: Accepted
+- **참여**: Frontend (구현), Security (인증·권한 공동 소유)
+- **결정**: 각 솔루션에 **별점(1~5, 노란 별 hover 위젯)**과 **plain text 댓글**을 추가한다. 작성은 **관리자(로그인 세션)만** 가능하고, 공개 방문자는 평균 별점과 댓글을 **읽기 전용**으로 본다. 노출은 즉시이며 관리자가 삭제할 수 있다.
+
+### 결정 근거
+
+- sol-hub는 **관리자 전용 인증**이고 공개 사용자 로그인·신원 시스템이 없다([src/lib/auth.ts](src/lib/auth.ts)). 익명 공개 작성은 신원·CAPTCHA·스팸 방어를 새로 도입해야 하므로 범위가 커진다. 작성 주체를 관리자로 한정해 기존 `auth()` + `hasRole`([src/lib/authGuard.ts](src/lib/authGuard.ts)) + 미들웨어 보호를 그대로 재사용한다.
+- 별점과 댓글은 **분리**(별점 1클릭 / 댓글 별도)하여 집계·작성 흐름을 단순화. 별점은 `@@unique([solutionId, adminUserId])`로 **관리자 1인 1평점**.
+- 댓글 본문은 **plain text**(`whitespace-pre-wrap` 렌더)로 XSS 표면 최소화 — MarkdownRenderer 미사용.
+
+### 주요 변경
+
+| 항목 | 내용 |
+|---|---|
+| 데이터 모델 | `SolutionRating`(adminUser Cascade, `@@unique`), `SolutionComment`(adminUser SetNull). 마이그레이션 `add_comment_rating` |
+| API (모두 `/api/solutions/[slug]/` 하위) | `GET/POST/DELETE …/ratings`, `GET/POST …/comments`, `DELETE …/comments/[commentId]` |
+| 인증 | 신규 미들웨어 변경 **없음** — `/api/solutions/*`의 GET=공개, POST/DELETE=관리자 JWT+rate limit를 그대로 활용. 핸들러에서 `auth()`+`hasRole` 이중 검증 |
+| 권한 | 작성: SUPERADMIN/ADMIN/EDITOR. 댓글 삭제: ADMIN/SUPERADMIN 전체 + 작성자 본인 |
+| 컴포넌트 | `StarRating`(hover/키보드/읽기전용), `SolutionRatingPanel`, `CommentSection` (client) |
+| UI | 상세 페이지 상단 컴팩트 평균 + 하단 "평가"·"댓글" 섹션, 카드 평균 별점(`SolutionCard`) |
+| validator | `comment.ts`(content ≤1000), `rating.ts`(score 1~5) |
+
+### 후속 보강 (Amendments)
+
+- **댓글 페이징**: 상세 화면 한 번에 `COMMENTS_PAGE_SIZE`(=10, `src/lib/comments.ts`)건 표시 + "더 보기"(최상위 댓글 기준). 카드/상단에 댓글 수 표시.
+- **댓글 삭제 확인**: `window.confirm` → shadcn `Dialog` 기반 스타일 확인 모달.
+- **1단계 답글(대댓글)**: `SolutionComment.parentId` 자기참조(onDelete Cascade) 추가(migration `add_comment_replies`). `POST …/comments`가 `parentId` 수용(부모는 동일 솔루션의 최상위 댓글만 — 답글에 답글 금지). `GET …/comments`는 최상위 댓글만 페이지네이션하고 각 댓글에 `replies`(오래된순) 중첩 반환. 작성/삭제 권한은 댓글과 동일. 섹션 제목의 "댓글 (N)"은 답글 포함 전체 수, 페이징은 최상위 수 기준.
+
+### 한계 / 되돌릴 조건
+
+- 작성자가 관리자라 "평점"은 사실상 내부 평가다. 추후 공개 사용자 참여가 필요하면 OAuth/게스트 신원 + 스팸 방어를 별도 ADR로 도입하고 본 ADR을 확장/대체한다.
+- 별점 위젯은 정수 1~5(반별 없음). 평균은 소수 1자리로 표시.
+- 답글은 **1단계만**(답글의 답글 불가). 깊은 트리가 필요하면 별도 ADR로 재설계.
+
+---
+
+## ADR-0021 — 솔루션 첨부파일 (임의 파일 업로드·다운로드)
+
+- **일자**: 2026-06-08
+- **상태**: Accepted
+- **참여**: Backend/Frontend (구현), Security (업로드 정책 공동 소유)
+- **결정**: 솔루션에 **다운로드 가능한 첨부파일**(PDF, Office docx/xlsx/pptx, ZIP, 이미지)을 등록·표시한다. 업로드는 **관리자 편집 화면에서만**(스크린샷과 동일, 업로드에 solution id 필요), 표시·다운로드는 **v2 상세 페이지**에서 제공한다.
+
+### 보안 정책 (SECURITY_NOTES §5 준수)
+
+- **화이트리스트 + magic bytes**: 허용 MIME = `application/pdf`, OOXML(docx/xlsx/pptx), `application/zip`, `image/png|jpeg|webp`. `file-type`로 magic bytes 검증(확장자 스푸핑 차단). office가 zip으로 감지돼도 허용(zip이 허용 집합 — 다운로드명은 DB 원본명 사용).
+- **크기 50MB**, UUID 파일명, jail check, rate limit(20/시간, 핸들러 내), 감사 로그. 실행 확장자 절대 차단(화이트리스트 방식).
+
+### 주요 변경
+
+| 항목 | 내용 |
+|---|---|
+| 모델 | `SolutionAttachment`(url, key, filename, mime, size, sortOrder; onDelete Cascade). 마이그레이션 `add_solution_attachments` |
+| 원시 업로드 | `POST /api/attachments` — `/api/uploads` 패턴 복제(미들웨어 제외, 핸들러 내 auth+rate limit), `{url,key,mime,size}` 반환 |
+| DB CRUD | `GET/POST /api/solutions/[slug]/attachments`, `PATCH(sortOrder)/DELETE …/[attachmentId]` — assets 패턴 미러링 |
+| 다운로드 | `GET …/[attachmentId]/download` — `storage.read(key)` → `Content-Disposition: attachment; filename*=UTF-8''<원본명>`. 공개 솔루션은 누구나, 비공개는 관리자만 |
+| 저장소 | `ImageStorage.read(key)` 추가, `KEY_REGEX`·`uploadCleanup` 정규식에 `pdf\|zip\|docx\|xlsx\|pptx` 추가 |
+| 공유 상수 | `src/lib/attachments.ts`(MIME/EXT/ACCEPT/MAX), validator `solutionAttachment.ts` |
+| 관리자 UI | `AttachmentManagerV2`(파일 아이콘+원본명+크기+정렬+삭제), 편집 페이지(v1·v2)에 `AssetManagerV2`와 나란히 주입 |
+| v2 상세 | 사이드바 "첨부파일" 카드(아이콘+원본명+크기+다운로드) |
+
+### 한계 / 되돌릴 조건
+
+- 원본 파일명은 보존하되 저장은 UUID. 삭제 시 `deleteUploadFile`로 파일 정리.
+- 로컬 디스크 저장 — 대용량 누적 시 ADR-0015의 S3/R2 전환 권장. Turbopack NFT 경고(로컬 fs 추적)는 비치명적이며 S3 전환 시 해소.
+- TXT/CSV는 고유 magic bytes 부재로 제외. 필요 시 별도 완화 정책으로 확장.

@@ -50,8 +50,10 @@ interface Props {
   submitUrl: string;
   submitMethod: "POST" | "PATCH";
   categories?: CategoryOption[];
-  /** edit 모드의 AssetManager 등 폼 액션 직전에 렌더할 슬롯 */
+  /** edit 모드의 AssetManager 등 왼쪽 컬럼(기본 정보 아래)에 렌더할 슬롯 */
   children?: React.ReactNode;
+  /** edit 모드에서 오른쪽 컬럼 '미디어 및 링크' 카드 아래에 렌더할 슬롯 (예: 첨부파일) */
+  sidebarExtra?: React.ReactNode;
 }
 
 interface FormPayload {
@@ -75,6 +77,7 @@ export function SolutionFormV2({
   submitMethod,
   categories = [],
   children,
+  sidebarExtra,
 }: Props) {
   const router = useRouter();
 
@@ -169,9 +172,9 @@ export function SolutionFormV2({
   const inputCls =
     "w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-900/40 border border-slate-300 dark:border-slate-700 rounded-lg text-sm focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all outline-none";
   const cardCls =
-    "bg-card rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden";
+    "bg-card rounded-xl border border-slate-300 dark:border-slate-600 shadow-md overflow-hidden";
   const cardHeaderCls =
-    "px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30";
+    "px-6 py-4 border-b border-slate-300 dark:border-slate-600 bg-[#e1f0ff] dark:bg-slate-800";
   const labelCls = "text-sm font-semibold text-slate-700 dark:text-slate-300";
 
   return (
@@ -181,11 +184,11 @@ export function SolutionFormV2({
         <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-4">
           <nav className="flex items-center gap-2 text-sm font-medium text-muted-foreground min-w-0">
             <Link href="/admin/solutions" className="hover:text-foreground transition-colors shrink-0">
-              솔루션 목록
+              프로젝트 목록
             </Link>
             <ChevronRight size={14} aria-hidden="true" className="shrink-0" />
             <span className="text-foreground truncate">
-              {mode === "create" ? "새 솔루션 등록" : `${initial?.title ?? "편집"}`}
+              {mode === "create" ? "새 프로젝트 등록" : `${initial?.title ?? "편집"}`}
             </span>
           </nav>
           <div className="flex items-center gap-2 shrink-0">
@@ -199,7 +202,7 @@ export function SolutionFormV2({
               type="submit"
               form="solution-form-v2"
               disabled={submitting}
-              className="px-5 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 shadow-sm shadow-indigo-500/30 transition-all flex items-center gap-2 disabled:opacity-60"
+              className="px-5 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 shadow-sm shadow-indigo-500/30 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <Save size={16} aria-hidden="true" />
               {submitting ? "저장 중..." : mode === "create" ? "등록" : "변경사항 저장"}
@@ -230,8 +233,8 @@ export function SolutionFormV2({
           {/* 기본 정보 카드 */}
           <section className={cardCls}>
             <div className={cardHeaderCls}>
-              <h2 className="text-lg font-semibold flex items-center gap-2">
-                <Info size={18} className="text-muted-foreground" aria-hidden="true" />
+              <h2 className="text-xl font-bold flex items-center gap-2">
+                <Info size={18} className="text-indigo-500" aria-hidden="true" />
                 기본 정보
               </h2>
             </div>
@@ -240,7 +243,7 @@ export function SolutionFormV2({
                 {/* 제목 */}
                 <div className="space-y-1.5">
                   <label htmlFor="title" className={labelCls}>
-                    솔루션 제목 <span className="text-red-500">*</span>
+                    프로젝트 제목 <span className="text-red-500">*</span>
                   </label>
                   <input
                     id="title"
@@ -249,7 +252,7 @@ export function SolutionFormV2({
                     onChange={(e) => setTitle(e.target.value)}
                     maxLength={200}
                     required
-                    placeholder="솔루션 제목"
+                    placeholder="프로젝트 제목"
                     className={inputCls}
                     aria-describedby={fieldErrors.title ? "title-error" : undefined}
                   />
@@ -311,7 +314,7 @@ export function SolutionFormV2({
                   onChange={(e) => setSummary(e.target.value)}
                   maxLength={160}
                   required
-                  placeholder="솔루션 한 줄 요약"
+                  placeholder="프로젝트 한 줄 요약"
                   className={inputCls}
                   aria-describedby={fieldErrors.summary ? "summary-error" : undefined}
                 />
@@ -333,6 +336,18 @@ export function SolutionFormV2({
                   onChange={setDescription}
                   errorMessages={fieldErrors.description}
                   minHeight="500px"
+                  sampleContext={{
+                    title,
+                    summary,
+                    tags: tagsRaw
+                      .split(",")
+                      .map((t) => t.trim())
+                      .filter(Boolean),
+                    categoryName:
+                      categoryId && categoryId !== NONE_SENTINEL
+                        ? (categories.find((c) => c.id === categoryId)?.name ?? null)
+                        : null,
+                  }}
                 />
                 {fieldErrors.description?.[0] && (
                   <p id="description-error" className="text-sm text-red-700">
@@ -353,8 +368,8 @@ export function SolutionFormV2({
           {/* 설정 카드 */}
           <section className={cardCls}>
             <div className={cardHeaderCls}>
-              <h2 className="text-lg font-semibold flex items-center gap-2">
-                <Settings size={18} className="text-muted-foreground" aria-hidden="true" />
+              <h2 className="text-xl font-bold flex items-center gap-2">
+                <Settings size={18} className="text-indigo-500" aria-hidden="true" />
                 설정
               </h2>
             </div>
@@ -363,7 +378,7 @@ export function SolutionFormV2({
               <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700 rounded-lg">
                 <div>
                   <p className="text-sm font-semibold text-foreground">공개 상태</p>
-                  <p className="text-xs text-muted-foreground">솔루션을 사용자에게 노출합니다.</p>
+                  <p className="text-xs text-muted-foreground">프로젝트를 사용자에게 노출합니다.</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input
@@ -426,8 +441,8 @@ export function SolutionFormV2({
           {/* 미디어 및 링크 카드 */}
           <section className={cardCls}>
             <div className={cardHeaderCls}>
-              <h2 className="text-lg font-semibold flex items-center gap-2">
-                <Link2 size={18} className="text-muted-foreground" aria-hidden="true" />
+              <h2 className="text-xl font-bold flex items-center gap-2">
+                <Link2 size={18} className="text-indigo-500" aria-hidden="true" />
                 미디어 및 링크
               </h2>
             </div>
@@ -507,7 +522,7 @@ export function SolutionFormV2({
                   type="button"
                   onClick={handleAddLink}
                   disabled={links.length >= 3}
-                  className="w-full py-2 border border-dashed border-slate-300 dark:border-slate-700 rounded-lg text-sm text-muted-foreground font-medium hover:bg-slate-50 dark:hover:bg-slate-900/40 hover:text-foreground transition-colors flex items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full py-2 border border-dashed border-slate-300 dark:border-slate-700 rounded-lg text-sm text-muted-foreground font-medium hover:bg-slate-50 dark:hover:bg-slate-900/40 hover:text-foreground transition-colors flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Plus size={16} aria-hidden="true" />
                   링크 추가
@@ -515,6 +530,9 @@ export function SolutionFormV2({
               </div>
             </div>
           </section>
+
+          {/* 미디어 및 링크 아래 — 첨부파일 등 (edit 모드) */}
+          {mode === "edit" && sidebarExtra}
         </div>
       </form>
     </>

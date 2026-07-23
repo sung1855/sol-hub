@@ -154,16 +154,16 @@ export function AssetManagerV2({ solutionSlug, initialAssets }: Props) {
   }
 
   const cardCls =
-    "bg-card rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden";
+    "bg-card rounded-xl border border-slate-300 dark:border-slate-600 shadow-md overflow-hidden";
   const cardHeaderCls =
-    "px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30";
+    "px-6 py-4 border-b border-slate-300 dark:border-slate-600 bg-[#e1f0ff] dark:bg-slate-800";
 
   return (
     <section className={cardCls}>
       {/* 카드 헤더 — 좌측 라벨 + 우측 '이미지 추가' 버튼 */}
       <div className={`${cardHeaderCls} flex justify-between items-center`}>
-        <h2 className="text-lg font-semibold flex items-center gap-2">
-          <ImageIcon size={18} className="text-muted-foreground" aria-hidden="true" />
+        <h2 className="text-xl font-bold flex items-center gap-2">
+          <ImageIcon size={18} className="text-indigo-500" aria-hidden="true" />
           추가 스크린샷
         </h2>
         <input
@@ -179,7 +179,7 @@ export function AssetManagerV2({ solutionSlug, initialAssets }: Props) {
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={uploading}
-          className="px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 bg-card border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-900/40 shadow-sm flex items-center gap-1 disabled:opacity-60"
+          className="px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 bg-card border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-900/40 shadow-sm flex items-center gap-1 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <Plus size={16} aria-hidden="true" />
           {uploading ? "업로드 중..." : "이미지 추가"}
@@ -189,22 +189,22 @@ export function AssetManagerV2({ solutionSlug, initialAssets }: Props) {
       {/* body */}
       <div className="p-6 space-y-3">
         {assets.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-6">
+          <p className="text-base text-muted-foreground text-center py-6">
             등록된 스크린샷이 없습니다. 우측 상단 &lsquo;이미지 추가&rsquo; 버튼으로 등록하세요.
           </p>
         ) : (
           assets.map((asset, index) => (
             <div
               key={asset.id}
-              className="flex items-center gap-4 p-3 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700 rounded-lg group hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
+              className="flex items-center gap-4 p-3 bg-slate-50 dark:bg-slate-900/40 border border-slate-300 dark:border-slate-600 rounded-lg group hover:border-slate-400 dark:hover:border-slate-500 transition-colors"
             >
               {/* 썸네일 */}
-              <div className="relative w-32 h-20 flex-shrink-0 rounded border border-slate-200 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div className="relative w-32 h-20 flex-shrink-0 rounded border border-slate-200 dark:border-slate-700 bg-card overflow-hidden">
                 <Image
                   src={withBase(asset.url)}
                   alt={asset.caption ?? `스크린샷 ${index + 1}`}
                   fill
-                  className="object-cover"
+                  className="object-contain"
                   sizes="128px"
                 />
               </div>
@@ -218,9 +218,9 @@ export function AssetManagerV2({ solutionSlug, initialAssets }: Props) {
                   maxLength={200}
                   onBlur={(e) => handleCaptionBlur(asset, e.target.value)}
                   aria-label={`스크린샷 ${index + 1} 캡션`}
-                  className="w-full px-3 py-1.5 bg-card border border-slate-300 dark:border-slate-700 rounded text-sm outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-1.5 bg-card border border-slate-300 dark:border-slate-700 rounded text-base outline-none focus:border-indigo-500"
                 />
-                <p className="text-xs text-muted-foreground">순서: {asset.sortOrder}</p>
+                <p className="text-sm text-muted-foreground">순서: {asset.sortOrder}</p>
               </div>
 
               {/* 호버 시 노출 — 위/아래/삭제 */}

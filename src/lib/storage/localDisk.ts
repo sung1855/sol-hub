@@ -7,8 +7,9 @@ import fs from "node:fs/promises";
 
 import type { ImageStorage, StoredImage } from "./types";
 
-// 삭제 시 key 유효성 검증 정규식 — UUID.ext 형식만 허용 (path traversal 방어)
-const KEY_REGEX = /^[a-f0-9-]{36}\.(png|jpg|jpeg|webp)$/i;
+// 삭제/읽기 시 key 유효성 검증 정규식 — UUID.ext 형식만 허용 (path traversal 방어)
+// 이미지(png/jpg/jpeg/webp) + 영상(mp4/webm) + 첨부파일(pdf/zip/docx/xlsx/pptx) 확장자 허용
+const KEY_REGEX = /^[a-f0-9-]{36}\.(png|jpg|jpeg|webp|mp4|webm|pdf|zip|docx|xlsx|pptx)$/i;
 
 interface LocalDiskStorageOptions {
   /** 파일을 실제로 저장할 절대 디렉터리 경로. 기본: <cwd>/public/uploads */
@@ -59,6 +60,24 @@ export class LocalDiskStorage implements ImageStorage {
       mime,
       size: buffer.length,
     };
+  }
+
+  /**
+   * 객체 키(파일명)로 파일 내용을 읽어 Buffer로 반환한다 (다운로드용, ADR-0021).
+   * - key 정규식 검증 + jail check (path traversal 방어)
+   * - 키 형식 위반/경로 위반 시 throw
+   */
+  async read(key: string): Promise<Buffer> {
+    if (!KEY_REGEX.test(key)) {
+      throw new Error(`[storage] invalid key: ${key}`);
+    }
+    const filePath = path.join(this.baseDir, key);
+    const resolvedFile = path.resolve(filePath);
+    const resolvedDir = path.resolve(this.baseDir) + path.sep;
+    if (!resolvedFile.startsWith(resolvedDir)) {
+      throw new Error(`[storage] path jail violation: ${key}`);
+    }
+    return fs.readFile(filePath);
   }
 
   /**
